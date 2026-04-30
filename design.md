@@ -1,0 +1,215 @@
+# Litmus AI — Design Spec
+
+> **Tagline:** AI-driven concept and usability testing with synthetic AI personas grounded in real-world voices.
+>
+> This file is the spec-driven-development source of truth. Update it as decisions evolve. The plan that originated this spec lives at `~/.claude/plans/so-i-wanna-create-effervescent-globe.md`.
+
+---
+
+## 1. Product spec
+
+**Who it's for:** any builder — solo founders, PMs, designers, UX researchers, engineers — who needs a fast, credible read on a concept or a design before investing more time.
+
+**What it does:** the user submits (1) what mode (concept vs usability), (2) a problem statement + idea or images, and (3) an audience description. We run N synthetic AI personas (user picks 10/30/100), each grounded in real Reddit + X posts about the problem space, through a structured interview. Output is an interactive report with verbatim quotes traceable back to source threads, plus a chat-back affordance to continue conversing with any persona.
+
+**Why we win vs [syntheticusers.com](https://syntheticusers.com) and [outset.ai](https://outset.ai):**
+- Personas inject **real grievances and quotes** from Reddit/X — competitors use OCEAN-only or real-human moderation.
+- **Builder-first positioning** — competitors target enterprise UX teams.
+- **Configurable sample size with honest calibration** — competitors dodge the statistical-significance question.
+- **Chat-back** — keep conversing with any persona after the report.
+- **Problem-statement-first** scraping — Reddit/X posts are about *problems*, not *solutions*, so this is the highest-signal grounding input.
+
+---
+
+## 2. UX flows
+
+### Public (no auth)
+- `/` — Marketing page: hero, how-it-works, sample report visible inline. CTA "Run a Litmus test" → triggers Google sign-in.
+
+### Authenticated (Google OAuth)
+- `/new` — 3-step progressive-disclosure flow:
+  1. **Mode picker** — two big tiles: "Test an idea" / "Test a design."
+  2. **Problem & stimulus**:
+     - Problem statement (always first) — short textarea + 🎤 mic. *"What problem are you solving?"* This drives Reddit/X scraping queries.
+     - If idea mode: idea description textarea + 🎤 mic. Optional title.
+     - If design mode: drag-drop image upload (PNG/JPG), multi-image. Optional context note + 🎤.
+  3. **Audience & sample size**:
+     - Audience description: textarea + 🎤. Optional structured fields (geography, age, profession, domain knowledge) under "Add details ↓".
+     - Sample-size selector: **10 (quick scan, ~$0.10) / 30 (standard, ~$0.30) / 100 (deep, ~$1.00)** — default 30.
+- Progress bar across top: 1/3, 2/3, 3/3.
+- Submit → redirect to `/runs/[id]`.
+
+- `/runs/[id]` — Live status during run, then interactive report when complete:
+  - Run-screen status updates (animated): *"Parsing your audience…" → "Pulling 50 real voices from Reddit & X about [problem]…" → "Generating N personas…" → "Running interview 14 of N…" → "Synthesizing themes…"*
+  - Report screen: long scroll, sticky TOC, click-to-chat persona cards.
+
+- `/runs` — User's saved runs list.
+
+- `/persona/[runId]/[personaId]` — Chat-back: continue conversing with a single persona who retains their grounding + interview context.
+
+### Voice input
+- Browser `MediaRecorder` → POST audio blob to `/api/transcribe` → OpenAI Whisper.
+- 🎤 button only on text fields, never file uploads.
+
+---
+
+## 3. Data model (Postgres)
+
+### NextAuth.js standard tables
+- `User`, `Account`, `Session`, `VerificationToken` (managed by `@auth/pg-adapter`).
+
+### Litmus tables
+```sql
+CREATE TABLE runs (
+  id              TEXT PRIMARY KEY,
+  user_id         TEXT NOT NULL REFERENCES "User"(id) ON DELETE CASCADE,
+  mode            TEXT NOT NULL CHECK (mode IN ('concept', 'usability')),
+  status          TEXT NOT NULL CHECK (status IN ('queued','parsing','grounding','generating','interviewing','synthesizing','done','error')),
+  problem         TEXT NOT NULL,
+  idea            TEXT,                       -- concept mode
+  design_urls     TEXT[],                     -- usability mode (S3 / Vercel Blob URLs)
+  design_context  TEXT,
+  audience_raw    TEXT NOT NULL,
+  audience_axes   JSONB,                      -- output of audience parser
+  sample_size     INTEGER NOT NULL CHECK (sample_size IN (10, 30, 100)),
+  personas        JSONB,                      -- array of persona objects
+  transcripts     JSONB,                      -- array of interview transcripts
+  report          JSONB,                      -- final synthesized report
+  error           TEXT,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  completed_at    TIMESTAMPTZ
+);
+
+CREATE INDEX idx_runs_user_id ON runs(user_id);
+CREATE INDEX idx_runs_created_at ON runs(created_at DESC);
+
+CREATE TABLE grounding_cache (
+  id              TEXT PRIMARY KEY,
+  problem_hash    TEXT NOT NULL,
+  source          TEXT NOT NULL CHECK (source IN ('reddit', 'x')),
+  query_key       TEXT NOT NULL,              -- subreddit name or X query
+  snippets        JSONB NOT NULL,             -- array of GroundingSnippet
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  expires_at      TIMESTAMPTZ NOT NULL        -- 7 days from created_at
+);
+
+CREATE UNIQUE INDEX idx_grounding_cache_lookup ON grounding_cache(problem_hash, source, query_key);
+
+CREATE TABLE persona_chats (
+  id              TEXT PRIMARY KEY,
+  run_id          TEXT NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+  persona_id      TEXT NOT NULL,              -- e.g. "p3"
+  messages        JSONB NOT NULL,             -- chat history
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX idx_persona_chats_run_id ON persona_chats(run_id);
+```
+
+---
+
+## 4. Pipeline architecture
+
+A run goes through 7 steps. Each is a Python worker function with a clear input/output contract. The orchestrator (Next.js API route or Vercel cron-triggered Python function) advances the run through statuses.
+
+| Step | Worker | Status | Model | Notes |
+|------|--------|--------|-------|-------|
+| A | `audience_parser.py` | `parsing` | Sonnet | Free-text audience → structured axes JSON. |
+| B | `topic_extractor.py` | `parsing` | Sonnet | Problem + idea/design → subreddits, X queries. |
+| C | `grounding/reddit.py` + `grounding/twitter.py` | `grounding` | Haiku (classifier) | Parallel; check cache first. |
+| D | `persona_generator.py` | `generating` | Sonnet | N personas with stance distribution. |
+| E | `interview_runner.py` | `interviewing` | Haiku × N parallel | Concept or usability prompt per persona. |
+| F | `synthesizer.py` | `synthesizing` | Sonnet | Aggregates transcripts → report. |
+| G | (frontend) | `done` | — | Persists final state, renders report. |
+
+### Concurrency
+- Step E runs N parallel calls. With Anthropic SDK we batch with `asyncio.gather`. Tier limits matter — at N=100 we may need to stagger.
+- Step C runs Reddit + X in parallel; within Reddit, subreddit fetches are sequential with 0.5s delay (Arctic Shift politeness).
+
+### Caching
+- `grounding_cache` keyed by `(problem_hash, source, query_key)` with 7-day TTL. `problem_hash` is `sha256(normalize(problem_statement))`.
+
+### Cost/latency budgets (per run)
+| N | Budget cost | Budget latency (P95) |
+|----|------------|----------------------|
+| 10 | $0.10 | 30s |
+| 30 | $0.30 | 90s |
+| 100 | $1.00 | 180s |
+
+### Quote provenance
+Every quote in the final report must include the `persona_id` AND the `voice_sample_url` for the underlying grounding snippet (when applicable). Surface URLs as clickable links in the UI.
+
+### Hallucination calibration
+- Persona generation enforces stance distribution (~33% sympathetic / 33% neutral / 33% contrarian). Verify post-generation; if drift detected, regenerate.
+- Synthesizer is instructed to surface contrarian voices in `where_it_fails` even if they're a minority.
+
+---
+
+## 5. API contracts
+
+| Method | Path | Auth | Purpose |
+|--------|------|------|---------|
+| POST | `/api/runs` | required | Kick off a new run. Body: `{ mode, problem, idea?, designUrls?, designContext?, audience, sampleSize }`. Returns `{ id }`. |
+| GET | `/api/runs` | required | List user's runs (paginated). |
+| GET | `/api/runs/[id]` | required (owner only) | Poll status / fetch report. |
+| POST | `/api/transcribe` | required | Accept audio blob, return Whisper transcript. |
+| POST | `/api/chat/[runId]/[personaId]` | required (owner only) | Continue chatting with a persona. |
+| `/api/auth/[...nextauth]` | — | NextAuth.js handlers (Google). |
+
+---
+
+## 6. Auth model
+
+- NextAuth.js with Google OAuth provider, Postgres session adapter (`@auth/pg-adapter`).
+- Marketing page (`/`) and a hardcoded sample report are public.
+- Everything else requires a session.
+- Free-tier rate-limit: **3 runs per Google account per day** (subject to change).
+- Run access is owner-scoped: `user_id == session.user.id`.
+
+---
+
+## 7. Critical files
+
+| Path | Role |
+|------|------|
+| `src/app/page.tsx` | Marketing + sample report + CTA |
+| `src/app/new/page.tsx` | 3-step flow (auth-gated) |
+| `src/app/runs/page.tsx` | Saved runs list |
+| `src/app/runs/[id]/page.tsx` | Run status + report |
+| `src/app/persona/[runId]/[personaId]/page.tsx` | Chat-back |
+| `src/app/api/runs/route.ts` | POST: kick off; GET: list |
+| `src/app/api/runs/[id]/route.ts` | GET: status / report |
+| `src/app/api/transcribe/route.ts` | POST: Whisper |
+| `src/app/api/chat/[runId]/[personaId]/route.ts` | POST: chat-back |
+| `src/app/api/auth/[...nextauth]/route.ts` | NextAuth handlers |
+| `src/lib/auth.ts` | NextAuth config |
+| `src/lib/db.ts` | Postgres client |
+| `workers/audience_parser.py` | Step A |
+| `workers/topic_extractor.py` | Step B |
+| `workers/grounding/reddit.py` | Step C (Reddit) |
+| `workers/grounding/twitter.py` | Step C (X) |
+| `workers/persona_generator.py` | Step D |
+| `workers/interview_runner.py` | Step E |
+| `workers/synthesizer.py` | Step F |
+| `workers/shared/claude.py` | Anthropic client + model constants |
+| `workers/shared/prompts.py` | All system prompts |
+
+---
+
+## 8. Open questions to revisit
+
+1. **Pricing** — free for v1 (rate-limited per Google account), or gated from day one?
+2. **Free-tier rate limit** — confirmed 3 runs/day, or different?
+3. **Domain** — register before kickoff so OAuth callback URL is fixed (`litmusai.com`, `getlitmus.ai`, `trylitmus.com`).
+4. **Whisper provider** — OpenAI or self-hosted via Replicate?
+5. **Worker hosting** — Vercel serverless, AWS Lambda, or run in-process via Next.js API route Python interop? (See architecture trade-off below.)
+6. **At N=100, do we stream synthesis to keep the UI lively?**
+
+### Worker hosting trade-off
+Vercel serverless has a 5-min execution limit on Pro and 10s/15s on Hobby — N=100 runs may exceed that. Three options:
+- **Vercel Functions (Pro)** — simplest, fits within 5 min for N≤30 reliably. May time out at N=100.
+- **AWS Lambda** — same pattern as `~/Claude Code/financial-pain-dashboard/aws-lambda/`; up to 15 min.
+- **Background queue (Inngest, Trigger.dev, or simple Postgres-polled worker)** — cleanest at scale.
+
+Default v1 plan: Vercel functions for N≤30; defer N=100 to v1.5 with Lambda or queue.
