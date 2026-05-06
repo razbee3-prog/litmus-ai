@@ -37,33 +37,98 @@ Our eight defensible bets:
 
 ## 2. UX flows
 
-### Public (no auth)
-- `/` — Marketing page: hero, how-it-works, sample report visible inline. CTA "Run a Litmus test" → triggers Google sign-in.
+### Routing pattern (auth-aware root)
 
-### Authenticated (Google OAuth)
-- `/new` — 3-step progressive-disclosure flow:
-  1. **Mode picker** — two big tiles: "Test an idea" / "Test a design."
-  2. **Problem & stimulus**:
-     - Problem statement (always first) — short textarea + 🎤 mic. *"What problem are you solving?"* This drives Reddit/X scraping queries.
-     - If idea mode: idea description textarea + 🎤 mic. Optional title.
-     - If design mode: drag-drop image upload (PNG/JPG), multi-image. Optional context note + 🎤.
-  3. **Audience & sample size**:
-     - Audience description: textarea + 🎤. Optional structured fields (geography, age, profession, domain knowledge) under "Add details ↓".
-     - Sample-size selector: **10 (quick scan, ~$0.10) / 30 (standard, ~$0.30) / 100 (deep, ~$1.00)** — default 30.
-- Progress bar across top: 1/3, 2/3, 3/3.
-- Submit → redirect to `/runs/[id]`.
+`/` is auth-aware: **unauthenticated visitors see the marketing page; authenticated visitors see the dashboard.** Same URL, different content based on session. (Linear/Notion pattern.) After Google OAuth completes, the user lands back at `/` and sees the dashboard.
 
-- `/runs/[id]` — Live status during run, then interactive report when complete:
-  - Run-screen status updates (animated): *"Parsing your audience…" → "Pulling 50 real voices from Reddit & X about [problem]…" → "Generating N personas…" → "Running interview 14 of N…" → "Synthesizing themes…"*
-  - Report screen: long scroll, sticky TOC, click-to-chat persona cards.
+| Path | Unauth | Auth |
+|------|--------|------|
+| `/` | Marketing page | Dashboard |
+| `/new` | Redirect to `/` (with sign-in prompt) | 3-step flow |
+| `/runs/[id]` | Redirect to `/` | Live status (if running) or report (if done) |
+| `/persona/[runId]/[personaId]` | Redirect to `/` | Chat-back |
 
-- `/runs` — User's saved runs list.
+### Marketing page (`/` when unauthenticated)
 
-- `/persona/[runId]/[personaId]` — Chat-back: continue conversing with a single persona who retains their grounding + interview context.
+Deliberately minimal — Linear-clean. No sample report, no "how it works" diagram, no testimonials in v1.
+
+- **Hero**: tagline "Real voices, synthetically scaled."
+- **Subline**: "Concept and usability testing with personas grounded in real Reddit and X posts."
+- **Single CTA**: "Run a Litmus test" → triggers Google OAuth.
+- That's it. One scroll, one CTA, one decision.
+
+### Dashboard (`/` when authenticated)
+
+Single page, top-bar + main content. No sidebar in v1.
+
+**Top bar (sticky):**
+- Left: Litmus wordmark
+- Right: account avatar with dropdown (Account, Sign out)
+- Right (next to avatar): primary "+ New test" button — always visible
+
+**Main area:**
+- Header line: "Your tests" (or no header if empty state)
+- List of run cards, sorted by recency, but **running cards pin to the top** within the same date bucket
+- Click any card → `/runs/[id]`
+
+**Run card schema (rich):**
+```
+┌───────────────────────────────────────────────┐
+│ CONCEPT  ✓ Done                     Apr 30   │
+│ AI note-taking for grad students             │
+│ N=30 · 73% positive · 4 themes               │
+└───────────────────────────────────────────────┘
+```
+Fields: mode badge (CONCEPT / USABILITY) · status (✓ Done / ⏳ Running 14/30 / ⚠ Error) · date · problem-statement title (truncated to one line) · sample size · headline metric:
+- Done → `{positive_pct}% positive · {theme_count} themes`
+- Running → live status text (`Generating personas… 8 of 30`)
+- Error → short error reason
+
+**Empty state (zero runs):**
+- Centered: "Start your first Litmus test" headline
+- One sub-line: "Test a concept or design against synthetic personas grounded in real Reddit and X posts."
+- Single primary button: "+ New test" → `/new`
+
+**Free-tier indicator:** small unobtrusive line near the avatar — `2 of 3 daily runs used` — wired to the rate limit. Click → upgrade dialog (v1.5).
+
+### `/new` — 3-step progressive-disclosure flow
+
+1. **Mode picker** — two big tiles: "Test an idea" / "Test a design."
+2. **Problem & stimulus**:
+   - Problem statement (always first) — short textarea + 🎤 mic. *"What problem are you solving?"* This drives Reddit/X scraping queries.
+   - If idea mode: idea description textarea + 🎤 mic. Optional title.
+   - If design mode: drag-drop image upload (PNG/JPG), multi-image. Optional context note + 🎤.
+3. **Audience & sample size**:
+   - Audience description: textarea + 🎤. Optional structured fields (geography, age, profession, domain knowledge) under "Add details ↓".
+   - Sample-size selector: **10 (quick scan, ~$0.10) / 30 (standard, ~$0.30) / 100 (deep, ~$1.00)** — default 30.
+
+Progress bar across top: 1/3, 2/3, 3/3. Submit → redirect to `/runs/[id]`.
+
+### `/runs/[id]` — single canonical URL for status + report
+
+While running, the page shows animated status updates: *"Parsing your audience…" → "Pulling 50 real voices from Reddit & X about [problem]…" → "Generating N personas…" → "Running interview 14 of N…" → "Synthesizing themes…"*
+
+When the run completes, the same URL flips to render the interactive report — long scroll, sticky TOC, click-to-chat persona cards. No separate status URL.
+
+### `/persona/[runId]/[personaId]` — chat-back
+
+Continue conversing with a single persona who retains their grounding + interview context.
 
 ### Voice input
 - Browser `MediaRecorder` → POST audio blob to `/api/transcribe` → OpenAI Whisper.
 - 🎤 button only on text fields, never file uploads.
+
+### Visual direction
+
+Linear-clean. Dark mode only in v1 (light mode if users ask).
+
+- Background: near-black (`#0a0a0b` ish)
+- Surface: subtle border (1px, low contrast) over background — no fills, no shadows
+- Type: Inter for UI; JetBrains Mono (or similar) for persona-panel + quote rendering
+- Color: monochrome white-on-near-black with a **subdued sage / litmus-paper green** accent for primary actions and active states
+- Wordmark: just "Litmus" (no "AI" suffix in the UI)
+- Density: generous whitespace, no decorative elements, no gradients, no rounded-card-with-shadow
+- Motion: minimal, only for status-update transitions and modal open/close
 
 ---
 
@@ -176,8 +241,8 @@ Every quote in the final report must include the `persona_id` AND the `voice_sam
 ## 6. Auth model
 
 - NextAuth.js with Google OAuth provider, Postgres session adapter (`@auth/pg-adapter`).
-- Marketing page (`/`) and a hardcoded sample report are public.
-- Everything else requires a session.
+- `/` is auth-aware: marketing page when unauthenticated, dashboard when authenticated.
+- All other routes require a session; unauthenticated visits redirect to `/`.
 - Free-tier rate-limit: **3 runs per Google account per day** (subject to change).
 - Run access is owner-scoped: `user_id == session.user.id`.
 
@@ -187,10 +252,9 @@ Every quote in the final report must include the `persona_id` AND the `voice_sam
 
 | Path | Role |
 |------|------|
-| `src/app/page.tsx` | Marketing + sample report + CTA |
+| `src/app/page.tsx` | Auth-aware root: marketing page when unauthenticated, dashboard when authenticated |
 | `src/app/new/page.tsx` | 3-step flow (auth-gated) |
-| `src/app/runs/page.tsx` | Saved runs list |
-| `src/app/runs/[id]/page.tsx` | Run status + report |
+| `src/app/runs/[id]/page.tsx` | Single canonical URL: live status while running, interactive report when done |
 | `src/app/persona/[runId]/[personaId]/page.tsx` | Chat-back |
 | `src/app/api/runs/route.ts` | POST: kick off; GET: list |
 | `src/app/api/runs/[id]/route.ts` | GET: status / report |
