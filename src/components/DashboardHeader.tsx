@@ -20,8 +20,8 @@ export function DashboardHeader({ rateLimit, user }: Props) {
         </Link>
 
         <div className="flex items-center gap-4">
-          <span className="hidden text-xs text-subtle sm:inline">
-            {rateLimit.used} of {rateLimit.limit} daily runs used
+          <span className="text-xs text-subtle">
+            {rateLimit.used}/{rateLimit.limit} today
           </span>
 
           <ButtonLink href="/new" variant="primary" size="sm">
