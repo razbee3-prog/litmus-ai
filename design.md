@@ -1,6 +1,8 @@
 # Litmus AI — Design Spec
 
-> **Tagline:** AI-driven concept and usability testing with synthetic AI personas grounded in real-world voices.
+> **Tagline:** Real voices, synthetically scaled. Hear what your users would actually say.
+>
+> AI-driven concept and usability testing — synthetic personas grounded in real Reddit/X posts about your problem space.
 >
 > This file is the spec-driven-development source of truth. Update it as decisions evolve. The plan that originated this spec lives at `~/.claude/plans/so-i-wanna-create-effervescent-globe.md`.
 
@@ -12,12 +14,24 @@
 
 **What it does:** the user submits (1) what mode (concept vs usability), (2) a problem statement + idea or images, and (3) an audience description. We run N synthetic AI personas (user picks 10/30/100), each grounded in real Reddit + X posts about the problem space, through a structured interview. Output is an interactive report with verbatim quotes traceable back to source threads, plus a chat-back affordance to continue conversing with any persona.
 
-**Why we win vs [syntheticusers.com](https://syntheticusers.com) and [outset.ai](https://outset.ai):**
-- Personas inject **real grievances and quotes** from Reddit/X — competitors use OCEAN-only or real-human moderation.
-- **Builder-first positioning** — competitors target enterprise UX teams.
-- **Configurable sample size with honest calibration** — competitors dodge the statistical-significance question.
-- **Chat-back** — keep conversing with any persona after the report.
-- **Problem-statement-first** scraping — Reddit/X posts are about *problems*, not *solutions*, so this is the highest-signal grounding input.
+### Competitive moats
+
+The landscape is two camps. **AI business analyzers** ([DimeADozen](https://www.dimeadozen.ai/), [ValidatorAI](https://validatorai.com/), [IdeaProof](https://ideaproof.io/), [VenturusAI](https://venturusai.com/)) run SWOT/PESTEL/Porter's frameworks — no real personas, no user voices. **Synthetic-research tools** ([Synthetic Users](https://syntheticusers.com), [Yabble Virtual Audiences](https://www.yabble.com/virtual-audiences), [Aaru/Lumen](https://aaru.com/products#lumen), [Outset](https://outset.ai)) simulate users but with mostly opaque methodology and enterprise pricing. The "indie/solo serious builder who wants depth" middle is empty.
+
+Our eight defensible bets:
+
+1. **Quote provenance** — every quote in every report traces back to a clickable Reddit/X thread. Nobody else does this. Verifiable, screenshot-worthy.
+2. **"You don't need another SWOT — you need to hear from your users."** — direct positioning shot at the framework camp. They give the *founder's* view of the idea. We give the *user's* view.
+3. **Radical methodology transparency** — competitors are black boxes (Aaru, DimeADozen, IdeaProof, Venturus tell you almost nothing about how their AI works). We publicly describe stance distribution (33/33/33), grounding density per persona, the actual prompts (in [`workers/shared/prompts.py`](./workers/shared/prompts.py)), and the calibration disclaimer scaling with N. Make this a marketing asset, not just internal hygiene.
+4. **Honest sample-size framing** — 10/30/100 with explicit qualitative-saturation-vs-quantitative-reliability calibration. Nobody else addresses statistical significance directly; Yabble defaults to N=50/question with no explanation.
+5. **Both modes, same pipeline** — concept + usability under one roof for indie builders. Yabble does image concept testing only; the framework camp does no usability; Outset is real-human only.
+6. **Chat-back as brand signature** — post-interview free-form persona chat that stays in character. Yabble has post-survey chat (closest analog); make ours the demo-video moment.
+7. **Configurable persona count up to 100** — Yabble caps at 8; framework camp has zero. Our 100-persona deep-dive is unique at our price point.
+8. **Empty-middle pricing** — $20–50/run for serious depth, or freemium gated by Google account. The indie tier ($19–99 one-shot frameworks) and the enterprise tier ($800+/mo Yabble, presumably similar Aaru/Outset) are both full; the serious-solo-builder middle has no good option.
+
+**Problem-statement-first scraping is what unlocks moat #1.** Reddit/X posts are about *problems*, not *solutions*, so asking "what problem are you solving?" upfront produces dramatically richer grounding samples than scraping by solution keywords.
+
+**What we won't be:** not another SWOT/market-sizing tool (commoditized — we embed a brief competitor section in the report and call it done); not real-human moderation (Outset's territory, different cost structure); not enterprise-first (Yabble's territory, five-year head start). Indie/solo serious builder is our wedge.
 
 ---
 

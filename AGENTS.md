@@ -8,7 +8,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
 
 # Litmus AI — project notes
 
-**One-line:** AI-driven concept and usability testing with synthetic AI personas grounded in real-world voices (Reddit + X).
+**One-line:** Real voices, synthetically scaled. Hear what your users would actually say. AI-driven concept and usability testing with synthetic personas grounded in real Reddit/X posts about the user's problem space.
 
 **Spec is in [design.md](./design.md)** — read it before adding features or rewriting flows.
 
