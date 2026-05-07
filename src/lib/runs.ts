@@ -178,9 +178,13 @@ export async function getRunWithReport(
 const FREE_DAILY_LIMIT = 3;
 
 export async function getDailyRateLimit(userId: number): Promise<RateLimit> {
+  // Errored runs don't count — failures are usually our bug, not the user's.
+  // Active in-flight runs and successful ones count normally.
   const { rows } = await db.query<{ used: string }>(
     `SELECT count(*)::text AS used FROM runs
-       WHERE user_id = $1 AND created_at > now() - interval '24 hours';`,
+       WHERE user_id = $1
+         AND created_at > now() - interval '24 hours'
+         AND status != 'error';`,
     [userId]
   );
   return { used: parseInt(rows[0]?.used ?? "0", 10), limit: FREE_DAILY_LIMIT };
