@@ -11,16 +11,21 @@ For each post, return a JSON object:
 {
   "relevant": true/false,
   "confidence": 0.0-1.0,
-  "raw_quote": "the single most emotionally resonant or insightful sentence from the post — verbatim",
+  "raw_quote": "the single most resonant or insightful sentence from the post — verbatim",
   "pain_summary": "1-2 sentence summary of what they're saying",
   "sentiment": "frustrated / desperate / resigned / angry / confused / hopeful / curious / excited / neutral",
   "demographic_signal": "any signal about age, location, profession, life stage, domain expertise"
 }
 
 FILTERING RULES:
-- Mark "relevant": true ONLY when the post genuinely engages with this problem space — they describe the pain, a workaround, the underlying need, or related context.
-- Mark "relevant": false for promotional content, off-topic chatter, pure information requests with no personal stake.
-- When in doubt, lean toward filtering OUT.
+- Mark "relevant": true when the post engages with this problem space at all — describing the pain, asking for help, sharing a workaround, expressing the underlying need, recommending a solution, or sharing personal experiences in this space. Be generous: the goal is diverse voices to ground synthetic personas, not a perfect-fit-only sample.
+- Mark "relevant": false ONLY for clear noise: promotional content, spam, bot-generated posts, off-topic announcements, posts with no personal angle whatsoever.
+- When in doubt, lean toward INCLUDING the post — better to have a slightly off-topic voice than no voices at all.
+
+Note: not every problem is emotionally charged. For matter-of-fact problems
+(picking a book, choosing a meal, deciding on a route), "neutral" sentiment
+and "curious"/"excited" signals are completely valid — don't reject posts
+just because they aren't dramatic.
 
 Return ONLY valid JSON, no markdown fences.`;
 

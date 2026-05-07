@@ -6,8 +6,11 @@ const ARCTIC_SHIFT_BASE = "https://arctic-shift.photon-reddit.com";
 const DEFAULT_LOOKBACK_DAYS = 30;
 const MAX_BODY_CHARS = 2000;
 
-// Pre-filter thresholds (cuts Haiku classifier calls by ~50% on active subs)
-const MIN_SCORE = 3; // skip posts with no engagement (often spam, deletions, drafts)
+// Pre-filter thresholds. We err on the side of including more posts now that
+// the classifier prompt was softened — a few low-engagement posts getting
+// classified is cheap, but missing relevant voices leaves the run with no
+// grounding (real user-reported bug on book-recommendation problem).
+const MIN_SCORE = 1; // exclude only deleted / brigade-downvoted posts
 const MIN_BODY_CHARS = 50;
 
 interface ArcticShiftPost {
