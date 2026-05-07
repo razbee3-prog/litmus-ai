@@ -1,9 +1,11 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { nanoid } from "nanoid";
 import { auth } from "./auth";
 import { db } from "./db";
+import { runConceptPipeline } from "./pipeline/orchestrator";
 import type { SampleSize } from "./types";
 
 interface CreateConceptRunInput {
@@ -40,6 +42,13 @@ export async function createConceptRun(input: CreateConceptRunInput) {
      VALUES ($1, $2, 'concept', 'queued', $3, $4, $5, $6);`,
     [id, userId, problem, idea, audience, input.sampleSize]
   );
+
+  // Kick off the pipeline asynchronously. `after()` keeps the function alive
+  // past the redirect, so the user lands on /runs/[id] (which polls) while the
+  // pipeline updates status as it progresses.
+  after(async () => {
+    await runConceptPipeline(id);
+  });
 
   redirect(`/runs/${id}`);
 }

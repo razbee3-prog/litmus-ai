@@ -80,6 +80,78 @@ export async function getRun(id: string, userId: number): Promise<Run | null> {
   return rowToRun(rows[0]);
 }
 
+/* ---------- Server-side write helpers (used by the pipeline) ---------- */
+
+export async function loadRunForPipeline(id: string): Promise<{
+  id: string;
+  user_id: number;
+  mode: RunMode;
+  status: RunStatus;
+  problem: string;
+  idea: string | null;
+  audience_raw: string;
+  sample_size: 10 | 30 | 100;
+} | null> {
+  const { rows } = await db.query(
+    `SELECT id, user_id, mode, status, problem, idea, audience_raw, sample_size
+       FROM runs WHERE id = $1;`,
+    [id]
+  );
+  return rows[0] ?? null;
+}
+
+export async function updateRunStatus(id: string, status: RunStatus): Promise<void> {
+  await db.query(`UPDATE runs SET status = $1 WHERE id = $2;`, [status, id]);
+}
+
+export async function saveAudienceAxes(id: string, axes: unknown): Promise<void> {
+  await db.query(
+    `UPDATE runs SET audience_axes = $1::jsonb WHERE id = $2;`,
+    [JSON.stringify(axes), id]
+  );
+}
+
+export async function savePersonas(id: string, personas: unknown[]): Promise<void> {
+  await db.query(
+    `UPDATE runs SET personas = $1::jsonb WHERE id = $2;`,
+    [JSON.stringify(personas), id]
+  );
+}
+
+export async function saveTranscripts(id: string, transcripts: unknown[]): Promise<void> {
+  await db.query(
+    `UPDATE runs SET transcripts = $1::jsonb WHERE id = $2;`,
+    [JSON.stringify(transcripts), id]
+  );
+}
+
+export async function markRunDone(id: string, report: unknown): Promise<void> {
+  await db.query(
+    `UPDATE runs SET status = 'done', report = $1::jsonb, completed_at = now()
+       WHERE id = $2;`,
+    [JSON.stringify(report), id]
+  );
+}
+
+export async function markRunError(id: string, message: string): Promise<void> {
+  await db.query(
+    `UPDATE runs SET status = 'error', error = $1, completed_at = now()
+       WHERE id = $2;`,
+    [message.slice(0, 500), id]
+  );
+}
+
+export async function getRunStatusLite(
+  id: string,
+  userId: number
+): Promise<{ status: RunStatus; problem: string } | null> {
+  const { rows } = await db.query<{ status: RunStatus; problem: string }>(
+    `SELECT status, problem FROM runs WHERE id = $1 AND user_id = $2;`,
+    [id, userId]
+  );
+  return rows[0] ?? null;
+}
+
 const FREE_DAILY_LIMIT = 3;
 
 export async function getDailyRateLimit(userId: number): Promise<RateLimit> {

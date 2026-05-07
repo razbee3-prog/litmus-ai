@@ -4,7 +4,19 @@ import { ArrowLeft, CheckCircle2, Loader2, AlertCircle, Clock } from "lucide-rea
 import { auth } from "@/lib/auth";
 import { getRun, getDailyRateLimit } from "@/lib/runs";
 import { DashboardHeader } from "@/components/DashboardHeader";
-import type { Run } from "@/lib/types";
+import { RunStatusPoller } from "@/components/RunStatusPoller";
+import type { Run, RunStatus } from "@/lib/types";
+
+const STATUS_LABELS: Record<RunStatus, string> = {
+  queued: "Queued",
+  parsing: "Parsing your audience",
+  grounding: "Pulling real voices from Reddit & X",
+  generating: "Generating personas",
+  interviewing: "Running interviews",
+  synthesizing: "Synthesizing themes",
+  done: "Done",
+  error: "Error",
+};
 
 function getInitials(input: string): string {
   return input
@@ -49,7 +61,7 @@ function StatusBlock({ run }: { run: Run }) {
   return (
     <div className="flex items-center gap-2 text-muted">
       <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2} />
-      <span className="text-sm font-medium capitalize">{run.status}…</span>
+      <span className="text-sm font-medium">{STATUS_LABELS[run.status]}…</span>
     </div>
   );
 }
@@ -74,13 +86,13 @@ function StatusBody({ run }: { run: Run }) {
       </div>
     );
   }
-  // queued / running
+  // queued / running — show pipeline progress
   return (
     <div className="rounded-md border border-border bg-surface p-6">
-      <p className="text-sm text-muted">
-        Your run is saved. The pipeline workers (audience parser → grounding fetch
-        → persona generation → interviews → synthesis) are still being built — once
-        they ship, this page will show live progress and the final report.
+      <p className="text-sm text-foreground">{STATUS_LABELS[run.status]}…</p>
+      <p className="mt-2 text-xs text-subtle">
+        Status updates every few seconds. You can leave this page and come back —
+        the run keeps going in the background.
       </p>
     </div>
   );
@@ -89,6 +101,10 @@ function StatusBody({ run }: { run: Run }) {
 interface PageProps {
   params: Promise<{ id: string }>;
 }
+
+// Allow long-running cache reads while a pipeline is in flight; the polling
+// useEffect refetches every 3s.
+export const dynamic = "force-dynamic";
 
 export default async function RunDetailPage({ params }: PageProps) {
   const { id } = await params;
@@ -158,11 +174,7 @@ export default async function RunDetailPage({ params }: PageProps) {
           </section>
         )}
 
-        {isRunning && (
-          <p className="mt-10 text-xs text-subtle">
-            Refresh this page to see the latest status.
-          </p>
-        )}
+        {isRunning && <RunStatusPoller status={run.status} />}
       </main>
     </>
   );
