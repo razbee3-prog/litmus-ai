@@ -1,0 +1,174 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import Link from "next/link";
+import { ArrowLeft, ArrowRight } from "lucide-react";
+import { Button, ButtonLink } from "./Button";
+import { StepMode } from "./StepMode";
+import { StepProblemStimulus } from "./StepProblemStimulus";
+import { StepAudienceSize } from "./StepAudienceSize";
+import { createConceptRun } from "@/lib/actions";
+import type { RunMode, SampleSize } from "@/lib/types";
+
+interface State {
+  step: 1 | 2 | 3;
+  mode: RunMode | null;
+  problem: string;
+  idea: string;
+  ideaTitle: string;
+  audience: string;
+  sampleSize: SampleSize;
+}
+
+export function NewTestForm() {
+  const [state, setState] = useState<State>({
+    step: 1,
+    mode: null,
+    problem: "",
+    idea: "",
+    ideaTitle: "",
+    audience: "",
+    sampleSize: 30,
+  });
+  const [isPending, startTransition] = useTransition();
+  const [submitError, setSubmitError] = useState<string | null>(null);
+
+  const update = (patch: Partial<State>) => setState((s) => ({ ...s, ...patch }));
+
+  const canContinue = (() => {
+    if (state.step === 1) return state.mode !== null;
+    if (state.step === 2) return state.problem.trim().length > 0 && state.idea.trim().length > 0;
+    if (state.step === 3) return state.audience.trim().length > 0;
+    return false;
+  })();
+
+  const handleContinue = () => {
+    if (!canContinue) return;
+    if (state.step < 3) {
+      setState((s) => ({ ...s, step: (s.step + 1) as 2 | 3 }));
+      return;
+    }
+    // Step 3: submit
+    setSubmitError(null);
+    startTransition(async () => {
+      try {
+        await createConceptRun({
+          problem: state.problem,
+          idea: state.idea,
+          ideaTitle: state.ideaTitle || undefined,
+          audience: state.audience,
+          sampleSize: state.sampleSize,
+        });
+      } catch (err) {
+        // redirect() throws a NEXT_REDIRECT error which is expected — only
+        // surface real errors.
+        if (err instanceof Error && err.message !== "NEXT_REDIRECT") {
+          setSubmitError(err.message);
+        }
+      }
+    });
+  };
+
+  const handleBack = () => {
+    if (state.step > 1) setState((s) => ({ ...s, step: (s.step - 1) as 1 | 2 }));
+  };
+
+  const progressPct = (state.step / 3) * 100;
+
+  return (
+    <>
+      {/* Top bar */}
+      <header className="sticky top-0 z-10 w-full border-b border-border bg-background/80 backdrop-blur">
+        <div className="mx-auto flex h-14 max-w-3xl items-center justify-between px-6">
+          <Link
+            href="/"
+            className="font-semibold tracking-tight text-foreground hover:text-foreground"
+          >
+            Litmus
+          </Link>
+          <div className="flex items-center gap-4">
+            <span className="text-xs text-subtle tabular-nums">
+              Step {state.step} of 3
+            </span>
+            <ButtonLink href="/" variant="ghost" size="sm">
+              Cancel
+            </ButtonLink>
+          </div>
+        </div>
+        <div className="h-px w-full bg-border">
+          <div
+            className="h-full bg-accent transition-all duration-300"
+            style={{ width: `${progressPct}%` }}
+          />
+        </div>
+      </header>
+
+      {/* Main content */}
+      <main className="mx-auto w-full max-w-2xl flex-1 px-6 py-12">
+        <div className="transition-opacity duration-200">
+          {state.step === 1 && (
+            <StepMode
+              value={state.mode}
+              onChange={(mode) => update({ mode })}
+            />
+          )}
+          {state.step === 2 && (
+            <StepProblemStimulus
+              problem={state.problem}
+              idea={state.idea}
+              ideaTitle={state.ideaTitle}
+              onChange={update}
+            />
+          )}
+          {state.step === 3 && (
+            <StepAudienceSize
+              audience={state.audience}
+              sampleSize={state.sampleSize}
+              onChange={update}
+            />
+          )}
+        </div>
+
+        {submitError && (
+          <div className="mt-6 rounded-md border border-error/40 bg-error/10 px-4 py-3 text-sm text-error">
+            {submitError}
+          </div>
+        )}
+
+        {/* Nav buttons */}
+        <div className="mt-10 flex items-center justify-between">
+          {state.step > 1 ? (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={handleBack}
+              disabled={isPending}
+            >
+              <ArrowLeft className="h-3.5 w-3.5" strokeWidth={2} />
+              Back
+            </Button>
+          ) : (
+            <div />
+          )}
+
+          <Button
+            type="button"
+            onClick={handleContinue}
+            disabled={!canContinue || isPending}
+          >
+            {state.step < 3 ? (
+              <>
+                Continue
+                <ArrowRight className="h-3.5 w-3.5" strokeWidth={2} />
+              </>
+            ) : isPending ? (
+              "Creating…"
+            ) : (
+              "Run Litmus test"
+            )}
+          </Button>
+        </div>
+      </main>
+    </>
+  );
+}

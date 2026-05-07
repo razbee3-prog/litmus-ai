@@ -1,0 +1,47 @@
+"use client";
+
+import { MicButton } from "./MicButton";
+import { SampleSizePicker } from "./SampleSizePicker";
+import type { SampleSize } from "@/lib/types";
+
+interface Props {
+  audience: string;
+  sampleSize: SampleSize;
+  onChange: (patch: Partial<{ audience: string; sampleSize: SampleSize }>) => void;
+}
+
+export function StepAudienceSize({ audience, sampleSize, onChange }: Props) {
+  return (
+    <div className="flex flex-col gap-7">
+      <h2 className="text-2xl font-semibold tracking-tight text-foreground">
+        Who&apos;s your audience?
+      </h2>
+
+      <div>
+        <label htmlFor="audience" className="text-sm font-medium text-foreground">
+          Describe them
+        </label>
+        <p className="mt-1 text-xs text-subtle">
+          Demographics, behaviors, life stage, anything that shapes how they
+          think about this problem.
+        </p>
+        <div className="mt-3 flex items-start gap-2">
+          <textarea
+            id="audience"
+            value={audience}
+            onChange={(e) => onChange({ audience: e.target.value })}
+            rows={5}
+            placeholder="e.g. US workers, ages 22-45, paycheck-to-paycheck, mix of W-2 and gig income, smartphone-first"
+            className="flex-1 resize-none rounded-md border border-border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-subtle focus:border-border-strong focus:outline-none focus:ring-1 focus:ring-accent"
+          />
+          <MicButton />
+        </div>
+      </div>
+
+      <SampleSizePicker
+        value={sampleSize}
+        onChange={(v) => onChange({ sampleSize: v })}
+      />
+    </div>
+  );
+}

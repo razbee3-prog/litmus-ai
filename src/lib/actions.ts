@@ -1,0 +1,45 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { nanoid } from "nanoid";
+import { auth } from "./auth";
+import { db } from "./db";
+import type { SampleSize } from "./types";
+
+interface CreateConceptRunInput {
+  problem: string;
+  idea: string;
+  audience: string;
+  sampleSize: SampleSize;
+  ideaTitle?: string;
+}
+
+export async function createConceptRun(input: CreateConceptRunInput) {
+  const session = await auth();
+  if (!session?.user?.id) {
+    redirect("/");
+  }
+  const userId = parseInt(session.user.id, 10);
+
+  // Basic server-side validation (defense in depth — the client also validates)
+  const problem = input.problem.trim();
+  const idea = input.idea.trim();
+  const audience = input.audience.trim();
+  if (!problem || !idea || !audience) {
+    throw new Error("Missing required fields");
+  }
+  if (![10, 30, 100].includes(input.sampleSize)) {
+    throw new Error("Invalid sample size");
+  }
+
+  const id = `r_${nanoid(10)}`;
+
+  await db.query(
+    `INSERT INTO runs
+       (id, user_id, mode, status, problem, idea, audience_raw, sample_size)
+     VALUES ($1, $2, 'concept', 'queued', $3, $4, $5, $6);`,
+    [id, userId, problem, idea, audience, input.sampleSize]
+  );
+
+  redirect(`/runs/${id}`);
+}

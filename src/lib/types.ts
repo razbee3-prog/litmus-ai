@@ -20,6 +20,10 @@ export interface Run {
   sampleSize: SampleSize;
   createdAt: string;
 
+  // Stimulus (loaded for detail view, omitted from list view)
+  idea?: string;
+  audienceRaw?: string;
+
   // Status-specific
   progressLabel?: string;
   progressCurrent?: number;
@@ -28,6 +32,7 @@ export interface Run {
   // Done
   positivePct?: number;
   themeCount?: number;
+  completedAt?: string;
 
   // Error
   errorReason?: string;
