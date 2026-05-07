@@ -73,6 +73,52 @@ export async function createConceptRun(input: CreateConceptRunInput) {
   redirect(`/runs/${id}`);
 }
 
+/**
+ * Re-run a failed run in place. Resets the row to status='queued', clears
+ * stale pipeline output, and kicks off the appropriate pipeline (concept or
+ * usability) via after(). The user lands back on /runs/[id] which then
+ * polls and shows live status as the pipeline progresses.
+ *
+ * Idempotent-ish: if the run isn't in 'error' state, redirect without
+ * touching it (handles double-click / stale UI).
+ */
+export async function retryRun(runId: string) {
+  const session = await auth();
+  if (!session?.user?.id) redirect("/");
+  const userId = parseInt(session.user.id, 10);
+
+  const { rows } = await db.query<{ mode: "concept" | "usability"; status: string }>(
+    `SELECT mode, status FROM runs WHERE id = $1 AND user_id = $2;`,
+    [runId, userId]
+  );
+  if (rows.length === 0) {
+    redirect("/"); // not your run, or doesn't exist
+  }
+  if (rows[0].status !== "error") {
+    // already retried or still running; bounce back to the run page no-op
+    redirect(`/runs/${runId}`);
+  }
+
+  const mode = rows[0].mode;
+
+  await db.query(
+    `UPDATE runs SET status='queued', personas=NULL, transcripts=NULL,
+       report=NULL, error=NULL, audience_axes=NULL, completed_at=NULL
+       WHERE id = $1 AND user_id = $2;`,
+    [runId, userId]
+  );
+
+  after(async () => {
+    if (mode === "usability") {
+      await runUsabilityPipeline(runId);
+    } else {
+      await runConceptPipeline(runId);
+    }
+  });
+
+  redirect(`/runs/${runId}`);
+}
+
 /* ---------------- Usability runs ---------------- */
 
 interface CreateUsabilityRunInput {

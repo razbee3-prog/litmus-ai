@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ArrowLeft, CheckCircle2, Loader2, AlertCircle, Clock } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Loader2, AlertCircle, Clock, RotateCcw } from "lucide-react";
 import { auth } from "@/lib/auth";
 import { getRunWithReport, getDailyRateLimit } from "@/lib/runs";
+import { retryRun } from "@/lib/actions";
 import { DashboardHeader } from "@/components/DashboardHeader";
 import { RunStatusPoller } from "@/components/RunStatusPoller";
 import { ReportView } from "@/components/ReportView";
+import { Button } from "@/components/Button";
 import type { Run, RunStatus } from "@/lib/types";
 import type { Report } from "@/lib/pipeline/synthesizer";
 import type { Persona } from "@/lib/pipeline/personaGenerator";
@@ -78,6 +80,9 @@ interface PageProps {
 }
 
 export const dynamic = "force-dynamic";
+// Retry triggers runConceptPipeline or runUsabilityPipeline via after(),
+// which can take ~3 min for N=30. Vercel Pro caps at 300s.
+export const maxDuration = 300;
 
 export default async function RunDetailPage({ params }: PageProps) {
   const { id } = await params;
@@ -138,6 +143,22 @@ export default async function RunDetailPage({ params }: PageProps) {
           <div className="mt-8 rounded-md border border-error/40 bg-error/5 p-6">
             <p className="text-sm text-foreground">
               {run.errorReason ?? "Run failed for an unknown reason."}
+            </p>
+            <form
+              action={async () => {
+                "use server";
+                await retryRun(run.id);
+              }}
+              className="mt-4"
+            >
+              <Button type="submit" variant="secondary" size="sm">
+                <RotateCcw className="h-3.5 w-3.5" strokeWidth={2} />
+                Retry
+              </Button>
+            </form>
+            <p className="mt-2 text-xs text-subtle">
+              Reuses the same problem, idea, audience, and sample size. This run
+              is excluded from your daily limit.
             </p>
           </div>
         ) : (
