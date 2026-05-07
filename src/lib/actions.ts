@@ -47,7 +47,7 @@ export async function createConceptRun(input: CreateConceptRunInput) {
   if (!problem || !idea || !audience) {
     throw new Error("Missing required fields");
   }
-  if (![10, 30, 100].includes(input.sampleSize)) {
+  if (![10, 30].includes(input.sampleSize)) {
     throw new Error("Invalid sample size");
   }
 
@@ -99,7 +99,7 @@ export async function createUsabilityRun(input: CreateUsabilityRunInput) {
     throw new Error("At least one design image is required");
   }
   if (input.designUrls.length > 8) throw new Error("Max 8 design images");
-  if (![10, 30, 100].includes(input.sampleSize)) {
+  if (![10, 30].includes(input.sampleSize)) {
     throw new Error("Invalid sample size");
   }
 

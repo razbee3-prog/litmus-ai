@@ -16,9 +16,8 @@ interface Option {
 }
 
 const OPTIONS: Option[] = [
-  { value: 10, label: "Quick scan", cost: "~$0.10", latency: "30s" },
-  { value: 30, label: "Standard", cost: "~$0.30", latency: "90s" },
-  { value: 100, label: "Deep dive", cost: "~$1.00", latency: "3min" },
+  { value: 10, label: "Quick scan", cost: "~$0.10", latency: "1min" },
+  { value: 30, label: "Standard", cost: "~$0.30", latency: "3min" },
 ];
 
 export function SampleSizePicker({ value, onChange }: Props) {
@@ -26,8 +25,8 @@ export function SampleSizePicker({ value, onChange }: Props) {
     <fieldset className="flex flex-col gap-2">
       <legend className="text-sm font-medium text-foreground">How many personas?</legend>
       <p className="mb-2 text-xs text-subtle">
-        30 is comfortably above qualitative saturation. 100 approaches quantitative
-        reliability for sentiment.
+        30 is comfortably above qualitative saturation (Nielsen&apos;s 5-user
+        rule × 6).
       </p>
       <div className="flex flex-col gap-1.5">
         {OPTIONS.map((opt) => {

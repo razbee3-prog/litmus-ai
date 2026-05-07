@@ -43,7 +43,7 @@ export async function runConceptPipeline(runId: string): Promise<void> {
       return;
     }
 
-    const sampleSize = run.sample_size as 10 | 30 | 100;
+    const sampleSize = run.sample_size as 10 | 30;
 
     // Step A — audience parsing
     await updateRunStatus(runId, "parsing");
@@ -144,7 +144,7 @@ interface UsabilityRunRow {
   design_urls: string[] | null;
   design_context: string | null;
   audience_raw: string;
-  sample_size: 10 | 30 | 100;
+  sample_size: 10 | 30;
 }
 
 /**
@@ -177,7 +177,7 @@ export async function runUsabilityPipeline(runId: string): Promise<void> {
       return;
     }
 
-    const sampleSize = run.sample_size as 10 | 30 | 100;
+    const sampleSize = run.sample_size as 10 | 30;
     const designContext = run.design_context ?? "";
     const stimulusForGrounding =
       designContext ||

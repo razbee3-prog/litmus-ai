@@ -38,17 +38,16 @@ export interface Report {
   calibration_disclaimer: string;
 }
 
-const CALIBRATION_LABELS: Record<10 | 30 | 100, string> = {
+const CALIBRATION_LABELS: Record<10 | 30, string> = {
   10: "directional gut check",
   30: "strong qualitative read",
-  100: "qualitative + sentiment approaching ±10% margin",
 };
 
 export async function synthesize(input: {
   problem: string;
   idea: string;
   audience: string;
-  n: 10 | 30 | 100;
+  n: 10 | 30;
   transcripts: ConceptTranscript[];
 }): Promise<Report> {
   return callClaudeJson<Report>({
