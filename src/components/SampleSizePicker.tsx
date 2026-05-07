@@ -1,74 +1,29 @@
 "use client";
 
-import { cn } from "@/lib/cn";
 import type { SampleSize } from "@/lib/types";
 
+// v0: only N=10 is exposed. The picker is informational rather than
+// interactive so the UI is honest about the lack of choice. We keep the
+// component + props so re-adding sizes later is just a 2-row change.
+//
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 interface Props {
   value: SampleSize;
   onChange: (value: SampleSize) => void;
 }
 
-interface Option {
-  value: SampleSize;
-  label: string;
-  cost: string;
-  latency: string;
-}
-
-const OPTIONS: Option[] = [
-  { value: 10, label: "Quick scan", cost: "~$0.10", latency: "1min" },
-  { value: 30, label: "Standard", cost: "~$0.30", latency: "3min" },
-];
-
-export function SampleSizePicker({ value, onChange }: Props) {
+export function SampleSizePicker(_props: Props) {
   return (
     <fieldset className="flex flex-col gap-2">
-      <legend className="text-sm font-medium text-foreground">How many personas?</legend>
+      <legend className="text-sm font-medium text-foreground">Sample size</legend>
       <p className="mb-2 text-xs text-subtle">
-        30 is comfortably above qualitative saturation (Nielsen&apos;s 5-user
-        rule × 6).
+        10 personas. Comfortably above Nielsen&apos;s 5-user rule for qualitative
+        saturation.
       </p>
-      <div className="flex flex-col gap-1.5">
-        {OPTIONS.map((opt) => {
-          const selected = value === opt.value;
-          return (
-            <label
-              key={opt.value}
-              className={cn(
-                "flex cursor-pointer items-center gap-3 rounded-md border bg-surface px-4 py-3 transition-colors",
-                selected
-                  ? "border-accent"
-                  : "border-border hover:border-border-strong hover:bg-surface-hover"
-              )}
-            >
-              <input
-                type="radio"
-                name="sample-size"
-                value={opt.value}
-                checked={selected}
-                onChange={() => onChange(opt.value)}
-                className="sr-only"
-              />
-              <span
-                className={cn(
-                  "flex h-4 w-4 shrink-0 items-center justify-center rounded-full border",
-                  selected ? "border-accent" : "border-border-strong"
-                )}
-              >
-                {selected && <span className="h-2 w-2 rounded-full bg-accent" />}
-              </span>
-              <span className="flex-1">
-                <span className="font-mono text-sm tabular-nums text-foreground">
-                  {opt.value}
-                </span>
-                <span className="ml-3 text-sm text-foreground">{opt.label}</span>
-              </span>
-              <span className="text-xs text-subtle">
-                {opt.cost} · {opt.latency}
-              </span>
-            </label>
-          );
-        })}
+      <div className="flex items-center gap-3 rounded-md border border-border bg-surface px-4 py-3">
+        <span className="font-mono text-sm tabular-nums text-foreground">10</span>
+        <span className="text-sm text-foreground">Quick scan</span>
+        <span className="ml-auto text-xs text-subtle">~$0.10 · 1 min</span>
       </div>
     </fieldset>
   );

@@ -8,7 +8,7 @@ export const MOCK_RUNS: Run[] = [
     mode: "usability",
     status: "done",
     problem: "Onboarding ADP+ for paycheck-to-paycheck workers",
-    sampleSize: 30,
+    sampleSize: 10,
     createdAt: "2026-04-29T14:00:00Z",
     positivePct: 32,
     themeCount: 6,

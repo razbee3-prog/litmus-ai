@@ -39,7 +39,7 @@ export function NewTestForm({ rateLimit }: Props) {
     designImages: [],
     designContext: "",
     audience: "",
-    sampleSize: 30,
+    sampleSize: 10,
   });
   const [isPending, startTransition] = useTransition();
   const [submitError, setSubmitError] = useState<string | null>(null);

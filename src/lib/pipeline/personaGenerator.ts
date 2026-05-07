@@ -22,7 +22,7 @@ export interface Persona {
 }
 
 export async function generatePersonas(input: {
-  n: 10 | 30;
+  n: 10;
   problem: string;
   audienceAxes: AudienceAxes;
   grounding: GroundingSnippet[];
