@@ -6,6 +6,13 @@ import { nanoid } from "nanoid";
 import { auth } from "./auth";
 import { db } from "./db";
 import { runConceptPipeline } from "./pipeline/orchestrator";
+import {
+  appendChatExchange,
+  generatePersonaReply,
+  loadChatContext,
+  loadChatMessages,
+  type ChatMessage,
+} from "./personaChat";
 import type { SampleSize } from "./types";
 
 interface CreateConceptRunInput {
@@ -51,4 +58,46 @@ export async function createConceptRun(input: CreateConceptRunInput) {
   });
 
   redirect(`/runs/${id}`);
+}
+
+/* ---------------- Persona chat-back ---------------- */
+
+export interface PersonaChatResult {
+  user: ChatMessage;
+  assistant: ChatMessage;
+}
+
+export async function sendPersonaMessage(input: {
+  runId: string;
+  personaId: string;
+  content: string;
+}): Promise<PersonaChatResult> {
+  const session = await auth();
+  if (!session?.user?.id) throw new Error("Unauthorized");
+  const userId = parseInt(session.user.id, 10);
+
+  const trimmed = input.content.trim();
+  if (!trimmed) throw new Error("Empty message");
+  if (trimmed.length > 2000) throw new Error("Message too long (max 2000 chars)");
+
+  const context = await loadChatContext(input.runId, input.personaId, userId);
+  if (!context) throw new Error("Persona not found or not yours");
+
+  const history = await loadChatMessages(input.runId, input.personaId);
+  const reply = await generatePersonaReply(context, history, trimmed);
+
+  const now = new Date().toISOString();
+  const userMsg: ChatMessage = { role: "user", content: trimmed, ts: now };
+  const assistantMsg: ChatMessage = {
+    role: "assistant",
+    content: reply || "(persona did not respond)",
+    ts: new Date().toISOString(),
+  };
+
+  await appendChatExchange(input.runId, input.personaId, {
+    user: userMsg,
+    assistant: assistantMsg,
+  });
+
+  return { user: userMsg, assistant: assistantMsg };
 }
