@@ -179,7 +179,7 @@ export async function sendPersonaMessage(input: {
     ts: new Date().toISOString(),
   };
 
-  await appendChatExchange(input.runId, input.personaId, {
+  await appendChatExchange(input.runId, input.personaId, userId, {
     user: userMsg,
     assistant: assistantMsg,
   });

@@ -141,15 +141,17 @@ export async function getChatCounts(
 /**
  * Append a user message + assistant response to the chat. Creates the chat row
  * on first message (upsert via the unique index on run_id, persona_id).
+ * Requires userId so the read-before-write also enforces ownership.
  */
 export async function appendChatExchange(
   runId: string,
   personaId: string,
+  userId: number,
   exchange: { user: ChatMessage; assistant: ChatMessage }
 ): Promise<void> {
   // Read-modify-write under the unique index. Concurrent writes to the same
   // chat are unlikely (one user, one persona) so we don't use a transaction.
-  const existing = await loadChatMessages(runId, personaId);
+  const existing = await loadChatMessages(runId, personaId, userId);
   const next = [...existing, exchange.user, exchange.assistant];
 
   await db.query(
