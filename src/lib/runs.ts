@@ -152,6 +152,29 @@ export async function getRunStatusLite(
   return rows[0] ?? null;
 }
 
+interface FullRunRow extends RunRow {
+  personas: unknown;
+}
+
+export async function getRunWithReport(
+  id: string,
+  userId: number
+): Promise<{ run: Run; report: unknown; personas: unknown } | null> {
+  const { rows } = await db.query<FullRunRow>(
+    `SELECT id, mode, status, problem, idea, audience_raw, sample_size,
+            created_at, completed_at, report, error, personas
+       FROM runs WHERE id = $1 AND user_id = $2;`,
+    [id, userId]
+  );
+  if (rows.length === 0) return null;
+  const row = rows[0];
+  return {
+    run: rowToRun(row),
+    report: row.report ?? null,
+    personas: row.personas ?? null,
+  };
+}
+
 const FREE_DAILY_LIMIT = 3;
 
 export async function getDailyRateLimit(userId: number): Promise<RateLimit> {
