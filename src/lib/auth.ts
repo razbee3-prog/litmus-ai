@@ -15,4 +15,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   providers: [Google],
   session: pool ? { strategy: "database" } : { strategy: "jwt" },
   trustHost: true,
+  callbacks: {
+    // Expose the integer user id (from the @auth/pg-adapter SERIAL column)
+    // on session.user so server components can scope DB queries.
+    session({ session, user }) {
+      if (session.user && user) {
+        session.user.id = String(user.id);
+      }
+      return session;
+    },
+  },
 });
