@@ -5,6 +5,7 @@ import { after } from "next/server";
 import { nanoid } from "nanoid";
 import { auth } from "./auth";
 import { db } from "./db";
+import { getDailyRateLimit } from "./runs";
 import { runConceptPipeline } from "./pipeline/orchestrator";
 import {
   appendChatExchange,
@@ -29,6 +30,15 @@ export async function createConceptRun(input: CreateConceptRunInput) {
     redirect("/");
   }
   const userId = parseInt(session.user.id, 10);
+
+  // Free-tier rate limit — keep LLM costs bounded. The dashboard shows
+  // "X/N today" derived from the same 24-hour window.
+  const rate = await getDailyRateLimit(userId);
+  if (rate.used >= rate.limit) {
+    throw new Error(
+      `Daily limit reached (${rate.used}/${rate.limit}). Free tier resets every 24 hours.`
+    );
+  }
 
   // Basic server-side validation (defense in depth — the client also validates)
   const problem = input.problem.trim();

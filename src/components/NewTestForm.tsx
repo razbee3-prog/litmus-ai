@@ -8,7 +8,7 @@ import { StepMode } from "./StepMode";
 import { StepProblemStimulus } from "./StepProblemStimulus";
 import { StepAudienceSize } from "./StepAudienceSize";
 import { createConceptRun } from "@/lib/actions";
-import type { RunMode, SampleSize } from "@/lib/types";
+import type { RateLimit, RunMode, SampleSize } from "@/lib/types";
 
 interface State {
   step: 1 | 2 | 3;
@@ -20,7 +20,12 @@ interface State {
   sampleSize: SampleSize;
 }
 
-export function NewTestForm() {
+interface Props {
+  rateLimit: RateLimit;
+}
+
+export function NewTestForm({ rateLimit }: Props) {
+  const atLimit = rateLimit.used >= rateLimit.limit;
   const [state, setState] = useState<State>({
     step: 1,
     mode: null,
@@ -38,7 +43,7 @@ export function NewTestForm() {
   const canContinue = (() => {
     if (state.step === 1) return state.mode !== null;
     if (state.step === 2) return state.problem.trim().length > 0 && state.idea.trim().length > 0;
-    if (state.step === 3) return state.audience.trim().length > 0;
+    if (state.step === 3) return state.audience.trim().length > 0 && !atLimit;
     return false;
   })();
 
@@ -128,6 +133,14 @@ export function NewTestForm() {
             />
           )}
         </div>
+
+        {state.step === 3 && atLimit && (
+          <div className="mt-6 rounded-md border border-warn/40 bg-warn/5 px-4 py-3 text-sm text-warn">
+            You&apos;ve hit the free-tier daily limit ({rateLimit.used}/
+            {rateLimit.limit} runs). It resets 24 hours after your earliest run
+            today.
+          </div>
+        )}
 
         {submitError && (
           <div className="mt-6 rounded-md border border-error/40 bg-error/10 px-4 py-3 text-sm text-error">
