@@ -151,7 +151,7 @@ export async function sendPersonaMessage(input: {
   const context = await loadChatContext(input.runId, input.personaId, userId);
   if (!context) throw new Error("Persona not found or not yours");
 
-  const history = await loadChatMessages(input.runId, input.personaId);
+  const history = await loadChatMessages(input.runId, input.personaId, userId);
   const reply = await generatePersonaReply(context, history, trimmed);
 
   const now = new Date().toISOString();

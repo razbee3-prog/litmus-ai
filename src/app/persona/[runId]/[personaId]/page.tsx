@@ -32,7 +32,7 @@ export default async function PersonaChatPage({ params }: PageProps) {
 
   const [context, messages, rateLimit] = await Promise.all([
     loadChatContext(runId, personaId, userId),
-    loadChatMessages(runId, personaId),
+    loadChatMessages(runId, personaId, userId),
     getDailyRateLimit(userId),
   ]);
   if (!context) notFound();

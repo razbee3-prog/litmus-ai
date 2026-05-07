@@ -68,14 +68,21 @@ interface ChatRow {
   messages: ChatMessage[] | null;
 }
 
+/**
+ * Load chat messages, scoped via JOIN on runs.user_id so this function is
+ * safe to call directly (defense in depth — even if a future caller skips
+ * loadChatContext, the messages are still auth-scoped).
+ */
 export async function loadChatMessages(
   runId: string,
-  personaId: string
+  personaId: string,
+  userId: number
 ): Promise<ChatMessage[]> {
   const { rows } = await db.query<ChatRow>(
-    `SELECT id, messages FROM persona_chats
-       WHERE run_id = $1 AND persona_id = $2;`,
-    [runId, personaId]
+    `SELECT pc.id, pc.messages FROM persona_chats pc
+       JOIN runs r ON pc.run_id = r.id
+       WHERE pc.run_id = $1 AND pc.persona_id = $2 AND r.user_id = $3;`,
+    [runId, personaId, userId]
   );
   return rows[0]?.messages ?? [];
 }
