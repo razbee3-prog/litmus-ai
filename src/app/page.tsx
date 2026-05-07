@@ -1,24 +1,35 @@
-import { MarketingHeader } from "@/components/MarketingHeader";
-import { ButtonLink } from "@/components/Button";
+import { auth } from "@/lib/auth";
+import { MarketingScreen } from "@/components/MarketingScreen";
+import { DashboardScreen } from "@/components/DashboardScreen";
+import { MOCK_RUNS, MOCK_RATE_LIMIT } from "@/lib/mock-runs";
 
-export default function Home() {
-  return (
-    <>
-      <MarketingHeader />
-      <main className="flex flex-1 items-center justify-center px-6">
-        <div className="flex max-w-2xl flex-col items-center text-center">
-          <h1 className="text-balance text-5xl font-semibold tracking-tight text-foreground sm:text-6xl">
-            Real voices, synthetically scaled.
-          </h1>
-          <p className="mt-6 max-w-xl text-balance text-lg leading-relaxed text-muted">
-            Concept and usability testing with personas grounded in real Reddit
-            and X posts.
-          </p>
-          <ButtonLink href="/dashboard" variant="primary" className="mt-10 h-11 px-6 text-[15px]">
-            Run a Litmus test
-          </ButtonLink>
-        </div>
-      </main>
-    </>
-  );
+function getInitials(input: string): string {
+  return input
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((s) => s[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+}
+
+export default async function Home() {
+  const session = await auth();
+
+  if (session?.user) {
+    const displayName =
+      session.user.name ?? session.user.email ?? "You";
+    return (
+      <DashboardScreen
+        runs={MOCK_RUNS}
+        rateLimit={MOCK_RATE_LIMIT}
+        user={{
+          name: displayName,
+          initials: getInitials(displayName),
+        }}
+      />
+    );
+  }
+
+  return <MarketingScreen />;
 }

@@ -93,16 +93,25 @@ Fields: mode badge (CONCEPT / USABILITY) · status (✓ Done / ⏳ Running 14/30
 
 ### `/new` — 3-step progressive-disclosure flow
 
-1. **Mode picker** — two big tiles: "Test an idea" / "Test a design."
+**Architecture:** single page at `/new` with sliding transitions between steps (state held in React, not URL). Browser back/forward handled by step state, not history. `[✕ Cancel]` returns to dashboard.
+
+**Validation:** strict — `[Continue →]` is disabled until required fields are filled. Required fields: mode (step 1), problem statement and either idea-text or ≥1 image (step 2), audience description (step 3). Sample size has a default (30) so it's always valid.
+
+**Voice input (🎤):** always visible to the right of every textarea. Click → starts recording; click again → stops + sends to `/api/transcribe`; transcript appends to the textarea contents.
+
+1. **Mode picker** — two big tiles: "Test an idea" (concept) / "Test a design" (usability). Hover/active border shifts to sage.
 2. **Problem & stimulus**:
-   - Problem statement (always first) — short textarea + 🎤 mic. *"What problem are you solving?"* This drives Reddit/X scraping queries.
-   - If idea mode: idea description textarea + 🎤 mic. Optional title.
-   - If design mode: drag-drop image upload (PNG/JPG), multi-image. Optional context note + 🎤.
+   - Problem statement (always first) — short textarea + 🎤. *"What problem are you solving?"* This drives Reddit/X scraping queries.
+   - If concept mode: idea description textarea + 🎤. Optional title.
+   - If usability mode: drag-drop image upload (PNG/JPG), multi-image. Optional context note + 🎤.
 3. **Audience & sample size**:
    - Audience description: textarea + 🎤. Optional structured fields (geography, age, profession, domain knowledge) under "Add details ↓".
-   - Sample-size selector: **10 (quick scan, ~$0.10) / 30 (standard, ~$0.30) / 100 (deep, ~$1.00)** — default 30.
+   - Sample-size selector: three stacked rows with radio + cost/latency inline:
+     - ◯ **10** — Quick scan · ~$0.10 · 30s
+     - ● **30** — Standard · ~$0.30 · 90s (default)
+     - ◯ **100** — Deep dive · ~$1.00 · 3min
 
-Progress bar across top: 1/3, 2/3, 3/3. Submit → redirect to `/runs/[id]`.
+Progress bar across top: 1 of 3, 2 of 3, 3 of 3. Submit → redirect to `/runs/[id]`.
 
 ### `/runs/[id]` — single canonical URL for status + report
 

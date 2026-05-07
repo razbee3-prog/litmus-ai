@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ButtonLink } from "./Button";
+import { SignInButton } from "./SignInButton";
 
 export function MarketingHeader() {
   return (
@@ -11,9 +11,9 @@ export function MarketingHeader() {
         >
           Litmus
         </Link>
-        <ButtonLink href="/dashboard" variant="secondary" size="sm">
+        <SignInButton variant="secondary" size="sm">
           Sign in
-        </ButtonLink>
+        </SignInButton>
       </div>
     </header>
   );

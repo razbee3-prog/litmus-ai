@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { ButtonLink } from "./Button";
+import { SignOutButton } from "./SignOutButton";
 import type { RateLimit } from "@/lib/types";
 
 interface Props {
@@ -13,7 +14,7 @@ export function DashboardHeader({ rateLimit, user }: Props) {
     <header className="sticky top-0 z-10 w-full border-b border-border bg-background/80 backdrop-blur">
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-6">
         <Link
-          href="/dashboard"
+          href="/"
           className="font-semibold tracking-tight text-foreground hover:text-foreground"
         >
           Litmus
@@ -29,13 +30,12 @@ export function DashboardHeader({ rateLimit, user }: Props) {
             New test
           </ButtonLink>
 
-          <button
+          <SignOutButton
             className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-surface text-[11px] font-medium text-muted transition-colors hover:bg-surface-hover hover:text-foreground"
-            aria-label={`Account: ${user.name}`}
-            type="button"
+            ariaLabel={`Sign out of ${user.name}`}
           >
             {user.initials}
-          </button>
+          </SignOutButton>
         </div>
       </div>
     </header>
