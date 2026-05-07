@@ -8,8 +8,11 @@ import { db } from "./db";
 import { getDailyRateLimit } from "./runs";
 import { runConceptPipeline, runUsabilityPipeline } from "./pipeline/orchestrator";
 import {
+  CHAT_PER_CHAT_LIMIT,
+  CHAT_PER_DAY_LIMIT,
   appendChatExchange,
   generatePersonaReply,
+  getChatCounts,
   loadChatContext,
   loadChatMessages,
   type ChatMessage,
@@ -150,6 +153,20 @@ export async function sendPersonaMessage(input: {
 
   const context = await loadChatContext(input.runId, input.personaId, userId);
   if (!context) throw new Error("Persona not found or not yours");
+
+  // Cost-protection rate limits. Reads chat counts and the persona's
+  // existing thread length in a single query.
+  const counts = await getChatCounts(input.runId, input.personaId, userId);
+  if (counts.perChat >= CHAT_PER_CHAT_LIMIT) {
+    throw new Error(
+      `This conversation hit the per-thread limit (${CHAT_PER_CHAT_LIMIT} messages). Start a new test for fresh conversations.`
+    );
+  }
+  if (counts.perDay >= CHAT_PER_DAY_LIMIT) {
+    throw new Error(
+      `Daily chat limit reached (${counts.perDay}/${CHAT_PER_DAY_LIMIT} messages). It resets in 24 hours.`
+    );
+  }
 
   const history = await loadChatMessages(input.runId, input.personaId, userId);
   const reply = await generatePersonaReply(context, history, trimmed);

@@ -87,6 +87,57 @@ export async function loadChatMessages(
   return rows[0]?.messages ?? [];
 }
 
+// Cost protection: cap chat usage to bound Anthropic spend per user.
+// Per-chat keeps single conversations from running long; per-day caps
+// across all chats so a single user can't burn through the budget.
+export const CHAT_PER_CHAT_LIMIT = 30; // 15 user + 15 assistant messages
+export const CHAT_PER_DAY_LIMIT = 100; // total across all chats
+
+interface ChatCounts {
+  perChat: number;
+  perDay: number;
+}
+
+/**
+ * Count messages relevant for rate-limit checks. perChat is the size of the
+ * specific (runId, personaId) thread. perDay sums all messages from chats
+ * the user touched in the last 24h (slight overcount when an old chat got a
+ * recent reply, but that bias is fine for a cost cap).
+ */
+export async function getChatCounts(
+  runId: string,
+  personaId: string,
+  userId: number
+): Promise<ChatCounts> {
+  const { rows } = await db.query<{
+    target_count: string;
+    day_count: string;
+  }>(
+    `WITH user_chats AS (
+       SELECT pc.run_id, pc.persona_id, pc.messages, pc.updated_at
+         FROM persona_chats pc
+         JOIN runs r ON pc.run_id = r.id
+         WHERE r.user_id = $3
+     )
+     SELECT
+       COALESCE(
+         (SELECT jsonb_array_length(messages) FROM user_chats
+            WHERE run_id = $1 AND persona_id = $2),
+         0
+       )::text AS target_count,
+       COALESCE(
+         (SELECT SUM(jsonb_array_length(messages)) FROM user_chats
+            WHERE updated_at > now() - interval '24 hours'),
+         0
+       )::text AS day_count;`,
+    [runId, personaId, userId]
+  );
+  return {
+    perChat: parseInt(rows[0]?.target_count ?? "0", 10),
+    perDay: parseInt(rows[0]?.day_count ?? "0", 10),
+  };
+}
+
 /**
  * Append a user message + assistant response to the chat. Creates the chat row
  * on first message (upsert via the unique index on run_id, persona_id).

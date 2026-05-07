@@ -6,6 +6,10 @@ const ARCTIC_SHIFT_BASE = "https://arctic-shift.photon-reddit.com";
 const DEFAULT_LOOKBACK_DAYS = 30;
 const MAX_BODY_CHARS = 2000;
 
+// Pre-filter thresholds (cuts Haiku classifier calls by ~50% on active subs)
+const MIN_SCORE = 3; // skip posts with no engagement (often spam, deletions, drafts)
+const MIN_BODY_CHARS = 50;
+
 interface ArcticShiftPost {
   id?: string;
   title?: string;
@@ -86,7 +90,7 @@ export async function fetchRedditGrounding({
     .toISOString()
     .slice(0, 10);
 
-  const postsPerSub = Math.max(20, Math.floor((targetCount / subreddits.length) * 3));
+  const postsPerSub = Math.max(25, Math.floor((targetCount / subreddits.length) * 3));
 
   // Fetch all subreddits with mild parallelism (politeness to Arctic Shift)
   const rawPosts: { subreddit: string; post: ArcticShiftPost }[] = [];
@@ -94,11 +98,16 @@ export async function fetchRedditGrounding({
     const posts = await fetchSubreddit(sub, afterDate, postsPerSub);
     for (const p of posts) {
       const body = (p.selftext ?? "").slice(0, MAX_BODY_CHARS);
-      if (body.length < 50) continue;
+      if (body.length < MIN_BODY_CHARS) continue;
+      if ((p.score ?? 0) < MIN_SCORE) continue; // pre-filter low-engagement
       rawPosts.push({ subreddit: sub, post: p });
     }
     await new Promise((r) => setTimeout(r, 500));
   }
+
+  // Sort by score DESC globally so the highest-engagement posts get
+  // classified first — we stop as soon as we hit the relevance target.
+  rawPosts.sort((a, b) => (b.post.score ?? 0) - (a.post.score ?? 0));
 
   // Classify in parallel batches (Haiku is cheap and fast; cap concurrency to 8
   // so we don't hammer the Anthropic API and to keep tail latency bounded).
