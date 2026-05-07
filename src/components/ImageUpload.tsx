@@ -33,13 +33,23 @@ export function ImageUpload({ images, onChange, maxImages = 8 }: Props) {
       fd.append("file", file);
       try {
         const resp = await fetch("/api/upload-design", { method: "POST", body: fd });
-        const json = (await resp.json()) as
-          | UploadedImage
-          | { error: string };
-        if (!resp.ok || "error" in json) {
-          throw new Error("error" in json ? json.error : "Upload failed");
+        const text = await resp.text();
+        // Server should always return JSON (success or {error}). If it didn't,
+        // surface the actual response status + a snippet so we can debug.
+        let json: UploadedImage | { error: string } | null = null;
+        try {
+          json = JSON.parse(text);
+        } catch {
+          throw new Error(
+            `Upload failed (HTTP ${resp.status}). Server response was not JSON: ${text.slice(0, 200)}`
+          );
         }
-        uploaded.push(json);
+        if (!resp.ok || (json && "error" in json)) {
+          throw new Error(
+            json && "error" in json ? json.error : `Upload failed (HTTP ${resp.status})`
+          );
+        }
+        uploaded.push(json as UploadedImage);
       } catch (err) {
         setError(err instanceof Error ? err.message : "Upload failed");
         break;

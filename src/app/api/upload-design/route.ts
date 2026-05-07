@@ -34,11 +34,16 @@ export async function POST(req: Request) {
     );
   }
 
-  const blob = await put(`designs/${userId}/${Date.now()}-${file.name}`, file, {
-    access: "public",
-    addRandomSuffix: true,
-    contentType: file.type,
-  });
-
-  return NextResponse.json({ url: blob.url, name: file.name, size: file.size });
+  try {
+    const blob = await put(`designs/${userId}/${Date.now()}-${file.name}`, file, {
+      access: "public",
+      addRandomSuffix: true,
+      contentType: file.type,
+    });
+    return NextResponse.json({ url: blob.url, name: file.name, size: file.size });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Upload failed";
+    console.error("[upload-design] error:", message);
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
 }
