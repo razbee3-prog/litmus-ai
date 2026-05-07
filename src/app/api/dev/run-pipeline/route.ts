@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { runConceptPipeline } from "@/lib/pipeline/orchestrator";
+import { runConceptPipeline, runUsabilityPipeline } from "@/lib/pipeline/orchestrator";
 
 // Dev-only helper to trigger the pipeline for a specific run id without
 // going through the full /new form flow. Useful for re-running existing
@@ -35,6 +35,19 @@ export async function POST(req: Request) {
     [runId]
   );
 
-  await runConceptPipeline(runId);
-  return NextResponse.json({ ok: true, runId });
+  const { rows } = await db.query<{ mode: "concept" | "usability" }>(
+    `SELECT mode FROM runs WHERE id=$1;`,
+    [runId]
+  );
+  const mode = rows[0]?.mode;
+  if (!mode) {
+    return NextResponse.json({ error: "Run not found" }, { status: 404 });
+  }
+
+  if (mode === "usability") {
+    await runUsabilityPipeline(runId);
+  } else {
+    await runConceptPipeline(runId);
+  }
+  return NextResponse.json({ ok: true, runId, mode });
 }

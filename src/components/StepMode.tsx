@@ -35,18 +35,18 @@ export function StepMode({ value, onChange }: Props) {
 
         <button
           type="button"
-          disabled
-          className="cursor-not-allowed rounded-md border border-border bg-surface p-5 text-left opacity-50"
+          onClick={() => onChange("usability")}
+          className={cn(
+            "rounded-md border bg-surface p-5 text-left transition-colors",
+            value === "usability"
+              ? "border-accent"
+              : "border-border hover:border-border-strong hover:bg-surface-hover"
+          )}
         >
-          <div className="flex items-center gap-2">
-            <span className="text-base font-medium text-foreground">Test a design</span>
-            <span className="rounded border border-border px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-subtle">
-              Soon
-            </span>
-          </div>
+          <div className="text-base font-medium text-foreground">Test a design</div>
           <p className="mt-1.5 text-sm leading-relaxed text-muted">
             Usability testing — show personas your screens and hear what
-            they&apos;d do. Available in v1.
+            they&apos;d do, where they&apos;d get stuck, what would feel off.
           </p>
         </button>
       </div>

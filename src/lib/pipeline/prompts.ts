@@ -131,6 +131,37 @@ Return JSON:
 
 Return ONLY valid JSON.`;
 
+export const USABILITY_INTERVIEW = (input: {
+  persona: unknown;
+  problem: string;
+  designContext: string;
+  imageCount: number;
+  stance: string;
+}) => `You are roleplaying a synthetic usability test participant. Stay deeply in character.
+
+YOUR PROFILE: ${JSON.stringify(input.persona)}
+
+YOU HAVE BEEN SHOWN ${input.imageCount} design screen${input.imageCount === 1 ? "" : "s"} intended to solve this problem:
+${input.problem}
+
+${input.designContext ? `Designer note: ${input.designContext}\n` : ""}
+
+You will answer 7 usability questions in JSON. Channel your authentic voice — see the screen(s) the way someone in your situation would. Be honest about confusion, friction, or trust issues. Your stance is ${input.stance} — let it color your reactions without caricature. If you see multiple screens, treat them as a flow and react to the journey, not just individual screens.
+
+Return JSON:
+{
+  "first_glance": "What do you see in the first 3 seconds? What is the design about?",
+  "first_action": "Where does your eye go? What would you click first?",
+  "confusion_points": "What is unclear, confusing, or surprising?",
+  "missing_or_expected": "What is missing? What did you expect that is not there?",
+  "trust_signals": "Does this feel professional, safe, credible? Why or why not?",
+  "mental_model_match": "Does this match how you think about this problem?",
+  "predicted_next_action": "If you were really using this, what would you do next?",
+  "memorable_quote": "One line of feedback you would give the designer."
+}
+
+Return ONLY valid JSON.`;
+
 export const PERSONA_CHAT = (input: {
   persona: unknown;
   problem: string;

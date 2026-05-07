@@ -7,7 +7,8 @@ import { Button, ButtonLink } from "./Button";
 import { StepMode } from "./StepMode";
 import { StepProblemStimulus } from "./StepProblemStimulus";
 import { StepAudienceSize } from "./StepAudienceSize";
-import { createConceptRun } from "@/lib/actions";
+import { createConceptRun, createUsabilityRun } from "@/lib/actions";
+import type { UploadedImage } from "./ImageUpload";
 import type { RateLimit, RunMode, SampleSize } from "@/lib/types";
 
 interface State {
@@ -16,6 +17,8 @@ interface State {
   problem: string;
   idea: string;
   ideaTitle: string;
+  designImages: UploadedImage[];
+  designContext: string;
   audience: string;
   sampleSize: SampleSize;
 }
@@ -26,12 +29,15 @@ interface Props {
 
 export function NewTestForm({ rateLimit }: Props) {
   const atLimit = rateLimit.used >= rateLimit.limit;
+
   const [state, setState] = useState<State>({
     step: 1,
     mode: null,
     problem: "",
     idea: "",
     ideaTitle: "",
+    designImages: [],
+    designContext: "",
     audience: "",
     sampleSize: 30,
   });
@@ -42,7 +48,11 @@ export function NewTestForm({ rateLimit }: Props) {
 
   const canContinue = (() => {
     if (state.step === 1) return state.mode !== null;
-    if (state.step === 2) return state.problem.trim().length > 0 && state.idea.trim().length > 0;
+    if (state.step === 2) {
+      if (state.problem.trim().length === 0) return false;
+      if (state.mode === "concept") return state.idea.trim().length > 0;
+      if (state.mode === "usability") return state.designImages.length > 0;
+    }
     if (state.step === 3) return state.audience.trim().length > 0 && !atLimit;
     return false;
   })();
@@ -53,20 +63,27 @@ export function NewTestForm({ rateLimit }: Props) {
       setState((s) => ({ ...s, step: (s.step + 1) as 2 | 3 }));
       return;
     }
-    // Step 3: submit
     setSubmitError(null);
     startTransition(async () => {
       try {
-        await createConceptRun({
-          problem: state.problem,
-          idea: state.idea,
-          ideaTitle: state.ideaTitle || undefined,
-          audience: state.audience,
-          sampleSize: state.sampleSize,
-        });
+        if (state.mode === "concept") {
+          await createConceptRun({
+            problem: state.problem,
+            idea: state.idea,
+            ideaTitle: state.ideaTitle || undefined,
+            audience: state.audience,
+            sampleSize: state.sampleSize,
+          });
+        } else if (state.mode === "usability") {
+          await createUsabilityRun({
+            problem: state.problem,
+            designUrls: state.designImages.map((i) => i.url),
+            designContext: state.designContext || undefined,
+            audience: state.audience,
+            sampleSize: state.sampleSize,
+          });
+        }
       } catch (err) {
-        // redirect() throws a NEXT_REDIRECT error which is expected — only
-        // surface real errors.
         if (err instanceof Error && err.message !== "NEXT_REDIRECT") {
           setSubmitError(err.message);
         }
@@ -82,7 +99,6 @@ export function NewTestForm({ rateLimit }: Props) {
 
   return (
     <>
-      {/* Top bar */}
       <header className="sticky top-0 z-10 w-full border-b border-border bg-background/80 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-3xl items-center justify-between px-6">
           <Link
@@ -108,20 +124,19 @@ export function NewTestForm({ rateLimit }: Props) {
         </div>
       </header>
 
-      {/* Main content */}
       <main className="mx-auto w-full max-w-2xl flex-1 px-6 py-12">
         <div className="transition-opacity duration-200">
           {state.step === 1 && (
-            <StepMode
-              value={state.mode}
-              onChange={(mode) => update({ mode })}
-            />
+            <StepMode value={state.mode} onChange={(mode) => update({ mode })} />
           )}
-          {state.step === 2 && (
+          {state.step === 2 && state.mode && (
             <StepProblemStimulus
+              mode={state.mode}
               problem={state.problem}
               idea={state.idea}
               ideaTitle={state.ideaTitle}
+              designImages={state.designImages}
+              designContext={state.designContext}
               onChange={update}
             />
           )}
@@ -148,7 +163,6 @@ export function NewTestForm({ rateLimit }: Props) {
           </div>
         )}
 
-        {/* Nav buttons */}
         <div className="mt-10 flex items-center justify-between">
           {state.step > 1 ? (
             <Button

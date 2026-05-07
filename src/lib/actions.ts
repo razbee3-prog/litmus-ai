@@ -6,7 +6,7 @@ import { nanoid } from "nanoid";
 import { auth } from "./auth";
 import { db } from "./db";
 import { getDailyRateLimit } from "./runs";
-import { runConceptPipeline } from "./pipeline/orchestrator";
+import { runConceptPipeline, runUsabilityPipeline } from "./pipeline/orchestrator";
 import {
   appendChatExchange,
   generatePersonaReply,
@@ -65,6 +65,64 @@ export async function createConceptRun(input: CreateConceptRunInput) {
   // pipeline updates status as it progresses.
   after(async () => {
     await runConceptPipeline(id);
+  });
+
+  redirect(`/runs/${id}`);
+}
+
+/* ---------------- Usability runs ---------------- */
+
+interface CreateUsabilityRunInput {
+  problem: string;
+  designUrls: string[];
+  designContext?: string;
+  audience: string;
+  sampleSize: SampleSize;
+}
+
+export async function createUsabilityRun(input: CreateUsabilityRunInput) {
+  const session = await auth();
+  if (!session?.user?.id) redirect("/");
+  const userId = parseInt(session.user.id, 10);
+
+  const rate = await getDailyRateLimit(userId);
+  if (rate.used >= rate.limit) {
+    throw new Error(
+      `Daily limit reached (${rate.used}/${rate.limit}). Free tier resets every 24 hours.`
+    );
+  }
+
+  const problem = input.problem.trim();
+  const audience = input.audience.trim();
+  if (!problem || !audience) throw new Error("Missing required fields");
+  if (!Array.isArray(input.designUrls) || input.designUrls.length === 0) {
+    throw new Error("At least one design image is required");
+  }
+  if (input.designUrls.length > 8) throw new Error("Max 8 design images");
+  if (![10, 30, 100].includes(input.sampleSize)) {
+    throw new Error("Invalid sample size");
+  }
+
+  const id = `r_${nanoid(10)}`;
+
+  await db.query(
+    `INSERT INTO runs
+       (id, user_id, mode, status, problem, design_urls, design_context,
+        audience_raw, sample_size)
+     VALUES ($1, $2, 'usability', 'queued', $3, $4, $5, $6, $7);`,
+    [
+      id,
+      userId,
+      problem,
+      input.designUrls,
+      input.designContext?.trim() || null,
+      audience,
+      input.sampleSize,
+    ]
+  );
+
+  after(async () => {
+    await runUsabilityPipeline(id);
   });
 
   redirect(`/runs/${id}`);

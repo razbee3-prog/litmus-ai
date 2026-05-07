@@ -1,3 +1,4 @@
+import { db } from "@/lib/db";
 import {
   loadRunForPipeline,
   updateRunStatus,
@@ -13,6 +14,7 @@ import { fetchRedditGrounding } from "./grounding/reddit";
 import { fetchTwitterGrounding } from "./grounding/twitter";
 import { generatePersonas } from "./personaGenerator";
 import { runConceptInterviews } from "./interviewRunner";
+import { runUsabilityInterviews } from "./usabilityInterviewRunner";
 import { synthesize } from "./synthesizer";
 
 /**
@@ -130,6 +132,146 @@ export async function runConceptPipeline(runId: string): Promise<void> {
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     console.error(`[pipeline ${runId}] error: ${message}`, err);
+    await markRunError(runId, message).catch(() => undefined);
+  }
+}
+
+interface UsabilityRunRow {
+  id: string;
+  user_id: number;
+  status: string;
+  problem: string;
+  design_urls: string[] | null;
+  design_context: string | null;
+  audience_raw: string;
+  sample_size: 10 | 30 | 100;
+}
+
+/**
+ * Drives a queued usability run end-to-end. Same pipeline as concept up to
+ * persona generation, then runs vision-enabled interviews where each persona
+ * reacts to the uploaded design screens.
+ */
+export async function runUsabilityPipeline(runId: string): Promise<void> {
+  console.log(`[pipeline-usability ${runId}] starting`);
+  try {
+    const { rows } = await db.query<UsabilityRunRow>(
+      `SELECT id, user_id, status, problem, design_urls, design_context,
+              audience_raw, sample_size
+         FROM runs WHERE id = $1;`,
+      [runId]
+    );
+    const run = rows[0];
+    if (!run) {
+      console.error(`[pipeline-usability ${runId}] run not found`);
+      return;
+    }
+    if (run.status !== "queued") {
+      console.warn(
+        `[pipeline-usability ${runId}] not in queued state (${run.status}); skipping`
+      );
+      return;
+    }
+    if (!run.design_urls || run.design_urls.length === 0) {
+      await markRunError(runId, "Usability run has no design images");
+      return;
+    }
+
+    const sampleSize = run.sample_size as 10 | 30 | 100;
+    const designContext = run.design_context ?? "";
+    const stimulusForGrounding =
+      designContext ||
+      `A design intended to solve: ${run.problem}. ${run.design_urls.length} screen(s) uploaded.`;
+
+    // A — audience parsing
+    await updateRunStatus(runId, "parsing");
+    const audienceAxes = await parseAudience(run.audience_raw);
+    await saveAudienceAxes(runId, audienceAxes);
+    console.log(`[pipeline-usability ${runId}] audience parsed`);
+
+    // B — topic extraction
+    const topic = await extractTopic({
+      problem: run.problem,
+      ideaContext: stimulusForGrounding,
+      audienceAxes,
+    });
+    console.log(
+      `[pipeline-usability ${runId}] topic: ${topic.subreddits.length} subs, ${topic.x_queries.length} x queries`
+    );
+
+    // C — grounding
+    await updateRunStatus(runId, "grounding");
+    const targetGrounding = Math.max(50, sampleSize * 2);
+    const [reddit, twitter] = await Promise.all([
+      fetchRedditGrounding({
+        problemStatement: run.problem,
+        subreddits: topic.subreddits,
+        targetCount: Math.ceil(targetGrounding * 0.7),
+      }),
+      fetchTwitterGrounding({
+        problemStatement: run.problem,
+        queries: topic.x_queries,
+        targetCount: Math.ceil(targetGrounding * 0.3),
+      }),
+    ]);
+    const grounding = [...reddit, ...twitter];
+    console.log(
+      `[pipeline-usability ${runId}] grounding: ${reddit.length} reddit + ${twitter.length} x = ${grounding.length} snippets`
+    );
+    if (grounding.length === 0) {
+      await markRunError(
+        runId,
+        "No grounding snippets found. Try a more specific problem statement."
+      );
+      return;
+    }
+
+    // D — personas
+    await updateRunStatus(runId, "generating");
+    const personas = await generatePersonas({
+      n: sampleSize,
+      problem: run.problem,
+      audienceAxes,
+      grounding,
+    });
+    await savePersonas(runId, personas);
+    console.log(
+      `[pipeline-usability ${runId}] generated ${personas.length} personas`
+    );
+
+    // E — vision-enabled interviews
+    await updateRunStatus(runId, "interviewing");
+    const transcripts = await runUsabilityInterviews({
+      personas,
+      problem: run.problem,
+      designContext,
+      imageUrls: run.design_urls,
+    });
+    await saveTranscripts(runId, transcripts);
+    console.log(
+      `[pipeline-usability ${runId}] ${transcripts.length}/${personas.length} interviews complete`
+    );
+    if (transcripts.length === 0) {
+      await markRunError(runId, "All interviews failed.");
+      return;
+    }
+
+    // F — synthesis (same prompt; transcripts have different keys but the
+    // synthesizer aggregates them into the same report shape)
+    await updateRunStatus(runId, "synthesizing");
+    const report = await synthesize({
+      problem: run.problem,
+      idea: designContext || `${run.design_urls.length} design screen(s)`,
+      audience: run.audience_raw,
+      n: sampleSize,
+      transcripts: transcripts as unknown as import("./interviewRunner").ConceptTranscript[],
+    });
+
+    await markRunDone(runId, report);
+    console.log(`[pipeline-usability ${runId}] done`);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.error(`[pipeline-usability ${runId}] error: ${message}`, err);
     await markRunError(runId, message).catch(() => undefined);
   }
 }
