@@ -61,6 +61,8 @@ export async function synthesize(input: {
       transcripts: input.transcripts,
     }),
     user: "Synthesize the report now.",
-    maxTokens: 8192,
+    // Synthesizer aggregates N transcripts into a structured report with
+    // headline, themes, quotes, etc. Output for N=30 can run ~15k tokens.
+    maxTokens: 32000,
   });
 }

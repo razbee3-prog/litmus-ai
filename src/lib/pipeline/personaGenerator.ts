@@ -27,7 +27,9 @@ export async function generatePersonas(input: {
   audienceAxes: AudienceAxes;
   grounding: GroundingSnippet[];
 }): Promise<Persona[]> {
-  // Sonnet handles up to ~30 personas in one shot reliably.
+  // Sonnet handles up to ~30 personas in one shot. ~600 tokens per persona,
+  // so N=30 needs ~18k output tokens. Sonnet 4.5 supports 64k output by
+  // default; we use 32k for headroom.
   return callClaudeJson<Persona[]>({
     model: SONNET,
     system: PERSONA_GENERATOR({
@@ -41,6 +43,6 @@ export async function generatePersonas(input: {
       })),
     }),
     user: `Generate ${input.n} diverse personas now.`,
-    maxTokens: 8192,
+    maxTokens: 32000,
   });
 }

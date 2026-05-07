@@ -51,6 +51,7 @@ export async function callClaudeJson<T>({
 
   let attempt = 0;
   let lastText = "";
+  let lastStopReason: string | null = null;
   while (attempt < 2) {
     const response = await c.messages.create({
       model,
@@ -61,6 +62,17 @@ export async function callClaudeJson<T>({
     const block = response.content[0];
     const text = block.type === "text" ? block.text : "";
     lastText = text;
+    lastStopReason = response.stop_reason ?? null;
+
+    // Truncated output (max_tokens hit) is unrecoverable on its own — the
+    // tail of the JSON is missing. Surface a clear error so we know to
+    // increase maxTokens upstream rather than retrying with the same value.
+    if (lastStopReason === "max_tokens") {
+      throw new Error(
+        `Claude output truncated at ${maxTokens} tokens (stop_reason=max_tokens). Increase maxTokens for this call.`
+      );
+    }
+
     try {
       return JSON.parse(stripCodeFence(text)) as T;
     } catch {
@@ -75,6 +87,6 @@ export async function callClaudeJson<T>({
     }
   }
   throw new Error(
-    `Claude returned non-JSON output after retry: ${lastText.slice(0, 200)}`
+    `Claude returned non-JSON output after retry (stop_reason=${lastStopReason}): ${lastText.slice(0, 200)}`
   );
 }
