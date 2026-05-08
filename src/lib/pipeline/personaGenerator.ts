@@ -27,9 +27,10 @@ export async function generatePersonas(input: {
   audienceAxes: AudienceAxes;
   grounding: GroundingSnippet[];
 }): Promise<Persona[]> {
-  // Sonnet handles up to ~30 personas in one shot. ~600 tokens per persona,
-  // so N=30 needs ~18k output tokens. Sonnet 4.5 supports 64k output by
-  // default; we use 32k for headroom.
+  // N=10 needs ~6k output tokens (10 × ~600 each). 16k is 2.5x headroom.
+  // Note: max_tokens > ~28k requires streaming on Anthropic's API (the
+  // 10-minute rule). 16k stays well under that threshold and avoids the
+  // streaming machinery while giving us plenty of room.
   return callClaudeJson<Persona[]>({
     model: SONNET,
     system: PERSONA_GENERATOR({
@@ -43,6 +44,6 @@ export async function generatePersonas(input: {
       })),
     }),
     user: `Generate ${input.n} diverse personas now.`,
-    maxTokens: 32000,
+    maxTokens: 16000,
   });
 }

@@ -60,8 +60,8 @@ export async function synthesize(input: {
       transcripts: input.transcripts,
     }),
     user: "Synthesize the report now.",
-    // Synthesizer aggregates N transcripts into a structured report with
-    // headline, themes, quotes, etc. Output for N=30 can run ~15k tokens.
-    maxTokens: 32000,
+    // For N=10, the report is ~6-8k output tokens. 16k gives 2x headroom.
+    // Stays below Anthropic's ~28k streaming-required threshold.
+    maxTokens: 16000,
   });
 }
