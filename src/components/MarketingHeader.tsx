@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { SignInButton } from "./SignInButton";
+import { ThemeToggle } from "./ThemeToggle";
 
 export function MarketingHeader() {
   return (
@@ -11,13 +12,14 @@ export function MarketingHeader() {
         >
           Litmus
         </Link>
-        <div className="flex items-center gap-5">
+        <div className="flex items-center gap-4">
           <Link
             href="/how-it-works"
             className="text-sm text-muted transition-colors hover:text-foreground"
           >
             How it works
           </Link>
+          <ThemeToggle />
           <SignInButton variant="secondary" size="sm">
             Sign in
           </SignInButton>

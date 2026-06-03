@@ -1,37 +1,83 @@
 @import "tailwindcss";
 
-@theme {
-  --color-background: #0a0a0b;
-  --color-foreground: #fafafa;
-  --color-muted: #a3a3a3;
-  --color-subtle: #737373;
+/* Dark mode (default) — values inherited from initial design */
+:root {
+  --background: #0a0a0b;
+  --foreground: #fafafa;
+  --muted: #a3a3a3;
+  --subtle: #737373;
 
-  --color-border: rgba(255, 255, 255, 0.08);
-  --color-border-strong: rgba(255, 255, 255, 0.14);
-  --color-surface: rgba(255, 255, 255, 0.02);
-  --color-surface-hover: rgba(255, 255, 255, 0.04);
+  --border: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.14);
+  --surface: rgba(255, 255, 255, 0.02);
+  --surface-hover: rgba(255, 255, 255, 0.04);
 
-  --color-accent: #86c596;
-  --color-accent-hover: #6db07e;
-  --color-accent-foreground: #0a0a0b;
+  --accent: #86c596;
+  --accent-hover: #6db07e;
+  --accent-foreground: #0a0a0b;
 
-  --color-success: #86c596;
-  --color-warn: #e6c074;
-  --color-error: #e87878;
+  --success: #86c596;
+  --warn: #e6c074;
+  --error: #e87878;
+}
+
+/* Light mode overrides — applied when next-themes sets class="light" on html */
+html.light {
+  --background: #fafafa;
+  --foreground: #18181b;
+  --muted: #525252;
+  --subtle: #6b7280;
+
+  --border: rgba(0, 0, 0, 0.10);
+  --border-strong: rgba(0, 0, 0, 0.18);
+  --surface: rgba(0, 0, 0, 0.025);
+  --surface-hover: rgba(0, 0, 0, 0.05);
+
+  --accent: #4d8a5e;
+  --accent-hover: #3e7a4f;
+  --accent-foreground: #ffffff;
+
+  --success: #16a34a;
+  --warn: #b45309;
+  --error: #b91c1c;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-subtle: var(--subtle);
+
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-surface: var(--surface);
+  --color-surface-hover: var(--surface-hover);
+
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-foreground: var(--accent-foreground);
+
+  --color-success: var(--success);
+  --color-warn: var(--warn);
+  --color-error: var(--error);
 
   --font-sans: var(--font-inter), system-ui, -apple-system, sans-serif;
   --font-mono: var(--font-jetbrains), ui-monospace, "SF Mono", monospace;
 }
 
 html {
-  background: var(--color-background);
-  color: var(--color-foreground);
+  background: var(--background);
+  color: var(--foreground);
   color-scheme: dark;
 }
 
+html.light {
+  color-scheme: light;
+}
+
 body {
-  background: var(--color-background);
-  color: var(--color-foreground);
+  background: var(--background);
+  color: var(--foreground);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -39,12 +85,12 @@ body {
 
 /* Selection */
 ::selection {
-  background: var(--color-accent);
-  color: var(--color-accent-foreground);
+  background: var(--accent);
+  color: var(--accent-foreground);
 }
 
 /* Focus ring */
 *:focus-visible {
-  outline: 2px solid var(--color-accent);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }

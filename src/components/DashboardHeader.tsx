@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Plus } from "lucide-react";
 import { ButtonLink } from "./Button";
 import { SignOutButton } from "./SignOutButton";
+import { ThemeToggle } from "./ThemeToggle";
 import type { RateLimit } from "@/lib/types";
 
 interface Props {
@@ -30,6 +31,8 @@ export function DashboardHeader({ rateLimit, user }: Props) {
           <span className="text-xs text-subtle">
             {rateLimit.used}/{rateLimit.limit} today
           </span>
+
+          <ThemeToggle />
 
           <ButtonLink href="/new" variant="primary" size="sm">
             <Plus className="h-3.5 w-3.5" strokeWidth={2.5} />
