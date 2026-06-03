@@ -40,11 +40,11 @@ export function StepProblemStimulus({
       {/* Problem statement — always first, drives grounding */}
       <div>
         <label htmlFor="problem" className="text-sm font-medium text-foreground">
-          What problem are you solving?
+          What problem are you solving? <span className="text-error">*</span>
         </label>
         <p className="mt-1 text-xs text-subtle">
           The more concrete, the better. This drives which Reddit and X posts
-          we find to ground your personas.
+          we find to ground your personas in real human voices.
         </p>
         <div className="mt-3 flex items-start gap-2">
           <textarea
@@ -64,7 +64,7 @@ export function StepProblemStimulus({
         <>
           <div>
             <label htmlFor="idea" className="text-sm font-medium text-foreground">
-              Describe your idea
+              Describe your idea <span className="text-error">*</span>
             </label>
             <p className="mt-1 text-xs text-subtle">
               What you&apos;re building, who it&apos;s for, and how it would work.
@@ -100,7 +100,7 @@ export function StepProblemStimulus({
         <>
           <div>
             <label className="text-sm font-medium text-foreground">
-              Upload your designs
+              Upload your designs <span className="text-error">*</span>
             </label>
             <p className="mt-1 text-xs text-subtle">
               Each persona will see all the screens and react. Up to 8 images.

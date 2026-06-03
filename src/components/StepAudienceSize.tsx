@@ -19,11 +19,14 @@ export function StepAudienceSize({ audience, sampleSize, onChange }: Props) {
 
       <div>
         <label htmlFor="audience" className="text-sm font-medium text-foreground">
-          Describe them
+          Describe them <span className="text-error">*</span>
         </label>
         <p className="mt-1 text-xs text-subtle">
           Demographics, behaviors, life stage, anything that shapes how they
-          think about this problem.
+          think about this problem. We use this in two places: (1) to generate
+          synthetic personas matching your audience, and (2) to scan Reddit and
+          X for posts from real people in this audience — those posts become
+          each persona&apos;s authentic voice.
         </p>
         <div className="mt-3 flex items-start gap-2">
           <textarea
