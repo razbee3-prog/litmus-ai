@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Sparkles, AlertTriangle, MessageCircle } from "lucide-react";
+import { Sparkles, AlertTriangle, MessageCircle, ArrowDown } from "lucide-react";
 import type { Report } from "@/lib/pipeline/synthesizer";
 import type { Persona } from "@/lib/pipeline/personaGenerator";
 import { cn } from "@/lib/cn";
@@ -95,16 +95,20 @@ export function ReportView({ report, personas, runId }: Props) {
         </ol>
       </Section>
 
-      {/* 11. Full persona profiles */}
+      {/* 11. Full persona profiles — anchor target for the "View details" link
+              in the PersonasAtAGlance card up top */}
       {personas && personas.length > 0 && (
-        <Section title={`All ${personas.length} personas`}>
+        <section id="all-personas" className="scroll-mt-20">
+          <h2 className="mb-4 text-sm font-medium text-foreground">
+            All {personas.length} personas
+          </h2>
           <p className="mb-3 text-xs text-subtle">
             Each persona was generated to match your audience and grounded in
             real online voices. Click any persona to see their voice samples
             (with source URLs) or continue the conversation.
           </p>
           <PersonaGrid personas={personas} runId={runId} />
-        </Section>
+        </section>
       )}
 
       {/* 12. Calibration disclaimer */}
@@ -190,8 +194,17 @@ function PersonasAtAGlance({ personas }: { personas: Persona[] }) {
   };
   return (
     <div className="rounded-md border border-border bg-surface p-6">
-      <div className="font-mono text-[10px] uppercase tracking-wider text-subtle">
-        Personas
+      <div className="flex items-baseline justify-between gap-4">
+        <div className="font-mono text-[10px] uppercase tracking-wider text-subtle">
+          Personas
+        </div>
+        <a
+          href="#all-personas"
+          className="inline-flex items-center gap-1 text-xs font-medium text-accent transition-colors hover:text-accent-hover"
+        >
+          View details
+          <ArrowDown className="h-3 w-3" strokeWidth={2} />
+        </a>
       </div>
       <div className="mt-2 flex items-baseline gap-3">
         <span className="font-mono text-3xl tabular-nums text-foreground">
@@ -206,7 +219,7 @@ function PersonasAtAGlance({ personas }: { personas: Persona[] }) {
       </div>
       <p className="mt-4 text-xs text-subtle">
         Each persona&apos;s voice was grounded in real Reddit and X posts about
-        your problem space. Full profiles + chat below.
+        your problem space.
       </p>
     </div>
   );
