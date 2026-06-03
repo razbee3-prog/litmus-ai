@@ -193,7 +193,13 @@ export default async function RunDetailPage({ params }: PageProps) {
           </div>
         ) : (
           <div className="mt-8">
-            <PipelineProgress status={run.status} sampleSize={run.sampleSize} />
+            <PipelineProgress
+              status={run.status}
+              sampleSize={run.sampleSize}
+              mode={run.mode}
+              interviewModel={run.interviewModel}
+              createdAt={run.createdAt}
+            />
           </div>
         )}
 

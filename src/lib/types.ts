@@ -19,6 +19,7 @@ export interface Run {
   status: RunStatus;
   problem: string;
   sampleSize: SampleSize;
+  interviewModel: InterviewModel;
   createdAt: string;
 
   // Stimulus (loaded for detail view, omitted from list view)

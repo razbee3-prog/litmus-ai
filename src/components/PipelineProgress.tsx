@@ -1,13 +1,13 @@
-import type { RunStatus } from "@/lib/types";
+import type { InterviewModel, RunMode, RunStatus } from "@/lib/types";
 
 interface Props {
   status: RunStatus;
   sampleSize: number;
+  mode: RunMode;
+  interviewModel: InterviewModel;
+  createdAt: string;
 }
 
-// Progress + explainer for each pipeline stage. Percentages mark the END
-// of each stage so users see real movement when status flips. Explainers
-// tie each stage back to the inputs the user submitted and the actual N.
 function stageFor(status: RunStatus, n: number): { pct: number; label: string; detail: string } {
   switch (status) {
     case "queued":
@@ -58,8 +58,53 @@ function stageFor(status: RunStatus, n: number): { pct: number; label: string; d
   }
 }
 
-export function PipelineProgress({ status, sampleSize }: Props) {
+// Wall-time estimate in seconds based on N, mode, and interview model.
+// These mirror what SampleSizePicker advertises to users on /new.
+function estimateTotalSeconds({
+  sampleSize,
+  mode,
+  interviewModel,
+}: {
+  sampleSize: number;
+  mode: RunMode;
+  interviewModel: InterviewModel;
+}): number {
+  const isPremium = interviewModel === "sonnet";
+  const isUsability = mode === "usability";
+
+  if (sampleSize === 10) {
+    if (isPremium) return isUsability ? 120 : 90;
+    return isUsability ? 75 : 60;
+  }
+  // N=30
+  if (isPremium) return isUsability ? 270 : 240;
+  return isUsability ? 210 : 180;
+}
+
+function formatRemaining(seconds: number): string {
+  if (seconds < 15) return "Almost done…";
+  if (seconds < 60) {
+    const rounded = Math.max(10, Math.ceil(seconds / 10) * 10);
+    return `~${rounded} sec remaining`;
+  }
+  if (seconds < 120) return "~1 min remaining";
+  const minutes = Math.ceil(seconds / 60);
+  return `~${minutes} min remaining`;
+}
+
+export function PipelineProgress({
+  status,
+  sampleSize,
+  mode,
+  interviewModel,
+  createdAt,
+}: Props) {
   const stage = stageFor(status, sampleSize);
+  const totalEstimated = estimateTotalSeconds({ sampleSize, mode, interviewModel });
+  const elapsedSeconds = (Date.now() - new Date(createdAt).getTime()) / 1000;
+  const remaining = totalEstimated - elapsedSeconds;
+  const showETA = status !== "done" && status !== "error";
+
   return (
     <div className="rounded-md border border-border bg-surface p-6">
       <div className="flex items-baseline justify-between gap-3">
@@ -75,6 +120,12 @@ export function PipelineProgress({ status, sampleSize }: Props) {
           style={{ width: `${stage.pct}%` }}
         />
       </div>
+
+      {showETA && (
+        <p className="mt-3 font-mono text-xs tabular-nums text-subtle">
+          {formatRemaining(remaining)}
+        </p>
+      )}
 
       <p className="mt-4 text-sm leading-relaxed text-muted">{stage.detail}</p>
 

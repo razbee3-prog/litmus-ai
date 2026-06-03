@@ -33,6 +33,7 @@ function rowToRun(row: RunRow): Run {
     status: row.status,
     problem: row.problem,
     sampleSize: row.sample_size,
+    interviewModel: row.interview_model ?? "haiku",
     createdAt,
   };
 
@@ -61,7 +62,8 @@ function rowToRun(row: RunRow): Run {
 
 export async function getUserRuns(userId: number): Promise<Run[]> {
   const { rows } = await db.query<RunRow>(
-    `SELECT id, mode, status, problem, sample_size, created_at, report, error
+    `SELECT id, mode, status, problem, sample_size, interview_model,
+            created_at, report, error
        FROM runs WHERE user_id = $1
        ORDER BY created_at DESC LIMIT 50;`,
     [userId]
@@ -72,7 +74,7 @@ export async function getUserRuns(userId: number): Promise<Run[]> {
 export async function getRun(id: string, userId: number): Promise<Run | null> {
   const { rows } = await db.query<RunRow>(
     `SELECT id, mode, status, problem, idea, audience_raw, sample_size,
-            created_at, completed_at, report, error
+            interview_model, created_at, completed_at, report, error
        FROM runs WHERE id = $1 AND user_id = $2;`,
     [id, userId]
   );
@@ -185,7 +187,7 @@ export async function getRunWithReport(
 ): Promise<{ run: Run; report: unknown; personas: unknown } | null> {
   const { rows } = await db.query<FullRunRow>(
     `SELECT id, mode, status, problem, idea, audience_raw, sample_size,
-            created_at, completed_at, report, error, personas
+            interview_model, created_at, completed_at, report, error, personas
        FROM runs WHERE id = $1 AND user_id = $2;`,
     [id, userId]
   );
