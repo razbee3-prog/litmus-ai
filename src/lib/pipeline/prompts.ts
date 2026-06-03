@@ -72,7 +72,7 @@ export const PERSONA_GENERATOR = (input: {
 }) => `You generate ${input.n} synthetic personas for a research panel testing the following problem space.
 
 PROBLEM: ${input.problem}
-AUDIENCE AXES: ${JSON.stringify(input.audienceAxes)}
+AUDIENCE AXES (READ CAREFULLY — these are CONSTRAINTS, not suggestions): ${JSON.stringify(input.audienceAxes)}
 GROUNDING SNIPPETS (real quotes from ${input.groundingSnippets.length} matching online posts):
 ${input.groundingSnippets
   .slice(0, 60)
@@ -98,10 +98,17 @@ Return a JSON array of ${input.n} personas. Each persona:
   "background": "2-3 sentence backstory rooting them in the problem space"
 }
 
-DISTRIBUTION RULES:
+HARD CONSTRAINTS (NEVER violate these, even for diversity):
+- If audience_axes.geography is set (non-empty array), EVERY persona's location MUST be within those regions/countries. If geography is ["United States"], no London, no Toronto, no Mumbai — only US cities/states.
+- If audience_axes.age_range is set, EVERY persona's age MUST be within that range.
+- If audience_axes.income_bracket is "low" / "middle" / "high", EVERY persona's life situation MUST match.
+- If audience_axes.professions is non-empty, EVERY persona's occupation MUST be in or adjacent to those professions.
+- If audience_axes is empty for a given axis, you have free rein on that axis only.
+
+DISTRIBUTION RULES (within the hard constraints):
 - Stances must split as evenly as possible across sympathetic / neutral / contrarian (target ~33% each)
-- Maximize diversity across the audience axes — no two personas should share more than 2 axis values
-- Ground each persona in actual snippets — pick voice_samples that match their demographic profile
+- Maximize diversity ONLY on the axes that are NOT constrained — e.g. if geography is fixed to US, vary US cities/states, professions, life stages, income within bracket, ethnicity, etc.
+- Ground each persona in actual snippets — pick voice_samples that match their demographic profile and constraints
 - voice_sample_urls must be real URLs from the grounding snippets above
 
 Return ONLY a valid JSON array, no markdown fences.`;
