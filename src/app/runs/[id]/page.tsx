@@ -7,6 +7,7 @@ import { retryRun } from "@/lib/actions";
 import { DashboardHeader } from "@/components/DashboardHeader";
 import { RunStatusPoller } from "@/components/RunStatusPoller";
 import { ReportView } from "@/components/ReportView";
+import { PipelineProgress } from "@/components/PipelineProgress";
 import { Button } from "@/components/Button";
 import type { Run, RunStatus } from "@/lib/types";
 import type { Report } from "@/lib/pipeline/synthesizer";
@@ -162,12 +163,8 @@ export default async function RunDetailPage({ params }: PageProps) {
             </p>
           </div>
         ) : (
-          <div className="mt-8 rounded-md border border-border bg-surface p-6">
-            <p className="text-sm text-foreground">{STATUS_LABELS[run.status]}…</p>
-            <p className="mt-2 text-xs text-subtle">
-              Status updates every few seconds. You can leave this page and come
-              back — the run keeps going in the background.
-            </p>
+          <div className="mt-8">
+            <PipelineProgress status={run.status} />
           </div>
         )}
 
