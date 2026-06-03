@@ -11,10 +11,27 @@ interface Props {
 }
 
 export function ReportView({ report, personas, runId }: Props) {
+  const sentiment = report.sentiment_distribution;
+  const headlineTone: "positive" | "negative" | "neutral" =
+    sentiment.positive > sentiment.negative + 0.05
+      ? "positive"
+      : sentiment.negative > sentiment.positive + 0.05
+        ? "negative"
+        : "neutral";
+
   return (
     <div className="flex flex-col gap-12">
-      {/* 1. Headline finding */}
-      <HeadlineFinding text={report.headline_finding} />
+      {/* 1. Headline finding — bar color reflects majority sentiment */}
+      <HeadlineFinding text={report.headline_finding} tone={headlineTone} />
+
+      {/* Quote provenance explainer */}
+      <div className="-mt-8 rounded-md border border-border bg-surface px-4 py-2.5 text-xs text-muted">
+        <span className="font-medium text-foreground">About the quotes below:</span>{" "}
+        Every quote in this report comes from the simulated interviews with your
+        10 synthetic personas. Each persona was given 2–3 verbatim quotes from
+        real Reddit and X posts as voice samples before being interviewed —
+        click any persona to see their grounding sources.
+      </div>
 
       {/* 2. Executive summary */}
       <Section title="Executive summary">
@@ -28,7 +45,19 @@ export function ReportView({ report, personas, runId }: Props) {
         </ol>
       </Section>
 
-      {/* 3. Sentiment distribution */}
+      {/* 3. Personas grid (moved up from bottom per request) */}
+      {personas && personas.length > 0 && (
+        <Section title={`The ${personas.length} personas`}>
+          <p className="mb-3 text-xs text-subtle">
+            Each persona was generated to match your audience and grounded in
+            real online voices. Click any persona to see their voice samples
+            (with source URLs) or continue the conversation.
+          </p>
+          <PersonaGrid personas={personas} runId={runId} />
+        </Section>
+      )}
+
+      {/* 4. Sentiment distribution */}
       <Section title="Sentiment">
         <SentimentBar dist={report.sentiment_distribution} />
       </Section>
@@ -82,13 +111,6 @@ export function ReportView({ report, personas, runId }: Props) {
         </ol>
       </Section>
 
-      {/* 9. Personas */}
-      {personas && personas.length > 0 && (
-        <Section title={`The ${personas.length} personas`}>
-          <PersonaGrid personas={personas} runId={runId} />
-        </Section>
-      )}
-
       {/* 10. Calibration disclaimer */}
       <div className="rounded-md border border-border bg-surface px-4 py-3 text-xs text-subtle">
         {report.calibration_disclaimer}
@@ -99,11 +121,28 @@ export function ReportView({ report, personas, runId }: Props) {
 
 /* ---------------- Sub-components ---------------- */
 
-function HeadlineFinding({ text }: { text: string }) {
+function HeadlineFinding({
+  text,
+  tone,
+}: {
+  text: string;
+  tone: "positive" | "negative" | "neutral";
+}) {
+  // Bar color reflects how the test landed in aggregate. Green = majority
+  // positive, red = majority negative, muted = mixed/neutral. The label
+  // matches so users can read the bar at a glance.
+  const palette = {
+    positive: { border: "border-l-success", label: "text-success", title: "Mostly positive" },
+    negative: { border: "border-l-error", label: "text-error", title: "Mostly negative" },
+    neutral: { border: "border-l-subtle", label: "text-subtle", title: "Mixed reception" },
+  }[tone];
   return (
-    <div className="rounded-md border border-border border-l-2 border-l-accent bg-surface p-6">
-      <div className="font-mono text-[10px] uppercase tracking-wider text-accent">
-        Headline finding
+    <div className={cn(
+      "rounded-md border border-border border-l-2 bg-surface p-6",
+      palette.border
+    )}>
+      <div className={cn("font-mono text-[10px] uppercase tracking-wider", palette.label)}>
+        Headline finding · {palette.title}
       </div>
       <p className="mt-3 text-xl leading-relaxed text-foreground sm:text-[22px]">
         {text}
