@@ -90,10 +90,12 @@ export async function loadRunForPipeline(id: string): Promise<{
   problem: string;
   idea: string | null;
   audience_raw: string;
-  sample_size: 10;
+  sample_size: 10 | 30;
+  interview_model: "haiku" | "sonnet";
 } | null> {
   const { rows } = await db.query(
-    `SELECT id, user_id, mode, status, problem, idea, audience_raw, sample_size
+    `SELECT id, user_id, mode, status, problem, idea, audience_raw, sample_size,
+            interview_model
        FROM runs WHERE id = $1;`,
     [id]
   );

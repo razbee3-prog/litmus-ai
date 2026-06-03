@@ -43,7 +43,8 @@ export async function runConceptPipeline(runId: string): Promise<void> {
       return;
     }
 
-    const sampleSize = run.sample_size as 10;
+    const sampleSize = run.sample_size as 10 | 30;
+    const interviewModel = run.interview_model;
 
     // Step A — audience parsing
     await updateRunStatus(runId, "parsing");
@@ -106,6 +107,7 @@ export async function runConceptPipeline(runId: string): Promise<void> {
       personas,
       problem: run.problem,
       idea: run.idea,
+      interviewModel,
     });
     await saveTranscripts(runId, transcripts);
     console.log(
@@ -144,7 +146,8 @@ interface UsabilityRunRow {
   design_urls: string[] | null;
   design_context: string | null;
   audience_raw: string;
-  sample_size: 10;
+  sample_size: 10 | 30;
+  interview_model: "haiku" | "sonnet";
 }
 
 /**
@@ -157,7 +160,7 @@ export async function runUsabilityPipeline(runId: string): Promise<void> {
   try {
     const { rows } = await db.query<UsabilityRunRow>(
       `SELECT id, user_id, status, problem, design_urls, design_context,
-              audience_raw, sample_size
+              audience_raw, sample_size, interview_model
          FROM runs WHERE id = $1;`,
       [runId]
     );
@@ -177,7 +180,8 @@ export async function runUsabilityPipeline(runId: string): Promise<void> {
       return;
     }
 
-    const sampleSize = run.sample_size as 10;
+    const sampleSize = run.sample_size as 10 | 30;
+    const interviewModel = run.interview_model;
     const designContext = run.design_context ?? "";
     const stimulusForGrounding =
       designContext ||
@@ -246,6 +250,7 @@ export async function runUsabilityPipeline(runId: string): Promise<void> {
       problem: run.problem,
       designContext,
       imageUrls: run.design_urls,
+      interviewModel,
     });
     await saveTranscripts(runId, transcripts);
     console.log(

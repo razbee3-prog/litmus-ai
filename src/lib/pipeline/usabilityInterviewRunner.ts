@@ -1,5 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { HAIKU, claude, stripCodeFence } from "./claude";
+import { HAIKU, SONNET, claude, stripCodeFence } from "./claude";
 import { USABILITY_INTERVIEW } from "./prompts";
 import type { Persona } from "./personaGenerator";
 
@@ -20,6 +20,7 @@ async function runOne(input: {
   problem: string;
   designContext: string;
   imageUrls: string[];
+  model: string;
 }): Promise<UsabilityTranscript | null> {
   const c = claude();
   const system = USABILITY_INTERVIEW({
@@ -44,7 +45,7 @@ async function runOne(input: {
 
   try {
     const response = await c.messages.create({
-      model: HAIKU,
+      model: input.model,
       max_tokens: 1024,
       system,
       messages: [{ role: "user", content }],
@@ -66,9 +67,12 @@ export async function runUsabilityInterviews(input: {
   problem: string;
   designContext: string;
   imageUrls: string[];
+  interviewModel: "haiku" | "sonnet";
 }): Promise<UsabilityTranscript[]> {
-  // Lower concurrency than concept (vision payloads are heavier)
-  const concurrency = 6;
+  const model = input.interviewModel === "sonnet" ? SONNET : HAIKU;
+  // Vision payloads + Sonnet are even heavier than concept Sonnet — drop
+  // concurrency to 4 for premium usability runs.
+  const concurrency = input.interviewModel === "sonnet" ? 4 : 6;
   const transcripts: UsabilityTranscript[] = [];
 
   for (let i = 0; i < input.personas.length; i += concurrency) {
@@ -80,6 +84,7 @@ export async function runUsabilityInterviews(input: {
           problem: input.problem,
           designContext: input.designContext,
           imageUrls: input.imageUrls,
+          model,
         })
       )
     );

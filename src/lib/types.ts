@@ -10,7 +10,8 @@ export type RunStatus =
   | "done"
   | "error";
 
-export type SampleSize = 10;
+export type SampleSize = 10 | 30;
+export type InterviewModel = "haiku" | "sonnet";
 
 export interface Run {
   id: string;

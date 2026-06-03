@@ -9,7 +9,7 @@ import { StepProblemStimulus } from "./StepProblemStimulus";
 import { StepAudienceSize } from "./StepAudienceSize";
 import { createConceptRun, createUsabilityRun } from "@/lib/actions";
 import type { UploadedImage } from "./ImageUpload";
-import type { RateLimit, RunMode, SampleSize } from "@/lib/types";
+import type { InterviewModel, RateLimit, RunMode, SampleSize } from "@/lib/types";
 
 interface State {
   step: 1 | 2 | 3;
@@ -21,6 +21,7 @@ interface State {
   designContext: string;
   audience: string;
   sampleSize: SampleSize;
+  interviewModel: InterviewModel;
 }
 
 interface Props {
@@ -40,6 +41,7 @@ export function NewTestForm({ rateLimit }: Props) {
     designContext: "",
     audience: "",
     sampleSize: 10,
+    interviewModel: "haiku",
   });
   const [isPending, startTransition] = useTransition();
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -73,6 +75,7 @@ export function NewTestForm({ rateLimit }: Props) {
             ideaTitle: state.ideaTitle || undefined,
             audience: state.audience,
             sampleSize: state.sampleSize,
+            interviewModel: state.interviewModel,
           });
         } else if (state.mode === "usability") {
           await createUsabilityRun({
@@ -81,6 +84,7 @@ export function NewTestForm({ rateLimit }: Props) {
             designContext: state.designContext || undefined,
             audience: state.audience,
             sampleSize: state.sampleSize,
+            interviewModel: state.interviewModel,
           });
         }
       } catch (err) {
@@ -144,6 +148,7 @@ export function NewTestForm({ rateLimit }: Props) {
             <StepAudienceSize
               audience={state.audience}
               sampleSize={state.sampleSize}
+              interviewModel={state.interviewModel}
               onChange={update}
             />
           )}

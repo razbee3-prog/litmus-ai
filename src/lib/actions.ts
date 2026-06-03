@@ -21,13 +21,14 @@ import {
   loadChatMessages,
   type ChatMessage,
 } from "./personaChat";
-import type { SampleSize } from "./types";
+import type { InterviewModel, SampleSize } from "./types";
 
 interface CreateConceptRunInput {
   problem: string;
   idea: string;
   audience: string;
   sampleSize: SampleSize;
+  interviewModel: InterviewModel;
   ideaTitle?: string;
 }
 
@@ -54,17 +55,21 @@ export async function createConceptRun(input: CreateConceptRunInput) {
   if (!problem || !idea || !audience) {
     throw new Error("Missing required fields");
   }
-  if (input.sampleSize !== 10) {
+  if (![10, 30].includes(input.sampleSize)) {
     throw new Error("Invalid sample size");
+  }
+  if (!["haiku", "sonnet"].includes(input.interviewModel)) {
+    throw new Error("Invalid interview model");
   }
 
   const id = `r_${nanoid(10)}`;
 
   await db.query(
     `INSERT INTO runs
-       (id, user_id, mode, status, problem, idea, audience_raw, sample_size)
-     VALUES ($1, $2, 'concept', 'queued', $3, $4, $5, $6);`,
-    [id, userId, problem, idea, audience, input.sampleSize]
+       (id, user_id, mode, status, problem, idea, audience_raw, sample_size,
+        interview_model)
+     VALUES ($1, $2, 'concept', 'queued', $3, $4, $5, $6, $7);`,
+    [id, userId, problem, idea, audience, input.sampleSize, input.interviewModel]
   );
 
   // Kick off the pipeline asynchronously. `after()` keeps the function alive
@@ -170,6 +175,7 @@ interface CreateUsabilityRunInput {
   designContext?: string;
   audience: string;
   sampleSize: SampleSize;
+  interviewModel: InterviewModel;
 }
 
 export async function createUsabilityRun(input: CreateUsabilityRunInput) {
@@ -191,8 +197,11 @@ export async function createUsabilityRun(input: CreateUsabilityRunInput) {
     throw new Error("At least one design image is required");
   }
   if (input.designUrls.length > 8) throw new Error("Max 8 design images");
-  if (input.sampleSize !== 10) {
+  if (![10, 30].includes(input.sampleSize)) {
     throw new Error("Invalid sample size");
+  }
+  if (!["haiku", "sonnet"].includes(input.interviewModel)) {
+    throw new Error("Invalid interview model");
   }
 
   const id = `r_${nanoid(10)}`;
@@ -200,8 +209,8 @@ export async function createUsabilityRun(input: CreateUsabilityRunInput) {
   await db.query(
     `INSERT INTO runs
        (id, user_id, mode, status, problem, design_urls, design_context,
-        audience_raw, sample_size)
-     VALUES ($1, $2, 'usability', 'queued', $3, $4, $5, $6, $7);`,
+        audience_raw, sample_size, interview_model)
+     VALUES ($1, $2, 'usability', 'queued', $3, $4, $5, $6, $7, $8);`,
     [
       id,
       userId,
@@ -210,6 +219,7 @@ export async function createUsabilityRun(input: CreateUsabilityRunInput) {
       input.designContext?.trim() || null,
       audience,
       input.sampleSize,
+      input.interviewModel,
     ]
   );
 

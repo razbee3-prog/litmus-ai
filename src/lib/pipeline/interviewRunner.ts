@@ -1,4 +1,4 @@
-import { HAIKU, callClaudeJson } from "./claude";
+import { HAIKU, SONNET, callClaudeJson } from "./claude";
 import { CONCEPT_INTERVIEW } from "./prompts";
 import type { Persona } from "./personaGenerator";
 
@@ -18,10 +18,11 @@ async function runOne(input: {
   persona: Persona;
   problem: string;
   idea: string;
+  model: string;
 }): Promise<ConceptTranscript | null> {
   try {
     const partial = await callClaudeJson<Omit<ConceptTranscript, "persona_id">>({
-      model: HAIKU,
+      model: input.model,
       system: CONCEPT_INTERVIEW({
         persona: input.persona,
         problem: input.problem,
@@ -41,11 +42,14 @@ export async function runConceptInterviews(input: {
   personas: Persona[];
   problem: string;
   idea: string;
+  interviewModel: "haiku" | "sonnet";
   /** progress callback fired after each interview completes (1-indexed) */
   onProgress?: (done: number, total: number) => void | Promise<void>;
 }): Promise<ConceptTranscript[]> {
-  // Concurrency cap — Anthropic API tier limits + tail latency
-  const concurrency = 12;
+  const model = input.interviewModel === "sonnet" ? SONNET : HAIKU;
+  // Concurrency cap — Sonnet has stricter tier limits + longer latency, so we
+  // throttle more aggressively. Haiku is cheaper to fan out.
+  const concurrency = input.interviewModel === "sonnet" ? 6 : 12;
   const transcripts: ConceptTranscript[] = [];
   let done = 0;
 
@@ -53,7 +57,7 @@ export async function runConceptInterviews(input: {
     const batch = input.personas.slice(i, i + concurrency);
     const results = await Promise.all(
       batch.map((persona) =>
-        runOne({ persona, problem: input.problem, idea: input.idea })
+        runOne({ persona, problem: input.problem, idea: input.idea, model })
       )
     );
     for (const t of results) {

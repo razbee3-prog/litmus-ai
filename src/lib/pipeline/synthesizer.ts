@@ -38,15 +38,16 @@ export interface Report {
   calibration_disclaimer: string;
 }
 
-const CALIBRATION_LABELS: Record<10, string> = {
+const CALIBRATION_LABELS: Record<10 | 30, string> = {
   10: "directional gut check",
+  30: "strong qualitative read above Nielsen saturation",
 };
 
 export async function synthesize(input: {
   problem: string;
   idea: string;
   audience: string;
-  n: 10;
+  n: 10 | 30;
   transcripts: ConceptTranscript[];
 }): Promise<Report> {
   return callClaudeJson<Report>({
@@ -60,8 +61,9 @@ export async function synthesize(input: {
       transcripts: input.transcripts,
     }),
     user: "Synthesize the report now.",
-    // For N=10, the report is ~6-8k output tokens. 16k gives 2x headroom.
-    // Stays below Anthropic's ~28k streaming-required threshold.
-    maxTokens: 16000,
+    // For N=10 the report is ~6-8k output tokens. For N=30 it's ~10-13k.
+    // 18k for N=30 gives breathing room; both stay below Anthropic's
+    // ~21k streaming-required threshold.
+    maxTokens: input.n === 30 ? 18000 : 16000,
   });
 }

@@ -2,15 +2,27 @@
 
 import { MicButton } from "./MicButton";
 import { SampleSizePicker } from "./SampleSizePicker";
-import type { SampleSize } from "@/lib/types";
+import type { InterviewModel, SampleSize } from "@/lib/types";
 
 interface Props {
   audience: string;
   sampleSize: SampleSize;
-  onChange: (patch: Partial<{ audience: string; sampleSize: SampleSize }>) => void;
+  interviewModel: InterviewModel;
+  onChange: (
+    patch: Partial<{
+      audience: string;
+      sampleSize: SampleSize;
+      interviewModel: InterviewModel;
+    }>
+  ) => void;
 }
 
-export function StepAudienceSize({ audience, sampleSize, onChange }: Props) {
+export function StepAudienceSize({
+  audience,
+  sampleSize,
+  interviewModel,
+  onChange,
+}: Props) {
   return (
     <div className="flex flex-col gap-7">
       <h2 className="text-2xl font-semibold tracking-tight text-foreground">
@@ -42,8 +54,10 @@ export function StepAudienceSize({ audience, sampleSize, onChange }: Props) {
       </div>
 
       <SampleSizePicker
-        value={sampleSize}
-        onChange={(v) => onChange({ sampleSize: v })}
+        sampleSize={sampleSize}
+        onSampleSizeChange={(v) => onChange({ sampleSize: v })}
+        interviewModel={interviewModel}
+        onInterviewModelChange={(v) => onChange({ interviewModel: v })}
       />
     </div>
   );
