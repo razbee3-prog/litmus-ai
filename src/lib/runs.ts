@@ -7,6 +7,7 @@ interface RunRow {
   status: RunStatus;
   problem: string;
   sample_size: SampleSize;
+  interview_model?: "haiku" | "sonnet";
   created_at: Date | string;
   report: unknown;
   error: string | null;
