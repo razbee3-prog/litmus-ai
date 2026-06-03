@@ -114,8 +114,15 @@ export async function runConceptPipeline(runId: string): Promise<void> {
       `[pipeline ${runId}] ${transcripts.length}/${personas.length} interviews complete`
     );
 
-    if (transcripts.length === 0) {
-      await markRunError(runId, "All interviews failed.");
+    // Defensive minimum — a report on 2 out of 30 interviews would be
+    // worse than honest failure. Require at least half the personas to
+    // produce transcripts.
+    const minTranscripts = Math.ceil(personas.length / 2);
+    if (transcripts.length < minTranscripts) {
+      await markRunError(
+        runId,
+        `Too few interviews completed (${transcripts.length}/${personas.length}). This usually means an Anthropic rate limit was hit. Try again in a minute.`
+      );
       return;
     }
 
@@ -256,8 +263,12 @@ export async function runUsabilityPipeline(runId: string): Promise<void> {
     console.log(
       `[pipeline-usability ${runId}] ${transcripts.length}/${personas.length} interviews complete`
     );
-    if (transcripts.length === 0) {
-      await markRunError(runId, "All interviews failed.");
+    const minUsabilityTranscripts = Math.ceil(personas.length / 2);
+    if (transcripts.length < minUsabilityTranscripts) {
+      await markRunError(
+        runId,
+        `Too few interviews completed (${transcripts.length}/${personas.length}). This usually means an Anthropic rate limit was hit on vision calls. Try again in a minute, or switch to Standard quality.`
+      );
       return;
     }
 
