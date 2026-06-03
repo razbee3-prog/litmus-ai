@@ -9,6 +9,7 @@ export const MOCK_RUNS: Run[] = [
     status: "done",
     problem: "Onboarding ADP+ for paycheck-to-paycheck workers",
     sampleSize: 10,
+    interviewModel: "haiku",
     createdAt: "2026-04-29T14:00:00Z",
     positivePct: 32,
     themeCount: 6,
