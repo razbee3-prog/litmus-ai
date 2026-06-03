@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ArrowLeft, CheckCircle2, Loader2, AlertCircle, Clock, RotateCcw } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Loader2, AlertCircle, Clock, RotateCcw, Trash2, Square } from "lucide-react";
 import { auth } from "@/lib/auth";
 import { getRunWithReport, getDailyRateLimit } from "@/lib/runs";
-import { retryRun } from "@/lib/actions";
+import { retryRun, stopRun, deleteRun } from "@/lib/actions";
 import { DashboardHeader } from "@/components/DashboardHeader";
 import { RunStatusPoller } from "@/components/RunStatusPoller";
 import { ReportView } from "@/components/ReportView";
@@ -108,13 +108,42 @@ export default async function RunDetailPage({ params }: PageProps) {
         user={{ name: displayName, initials: getInitials(displayName) }}
       />
       <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-10">
-        <Link
-          href="/"
-          className="inline-flex items-center gap-1.5 text-sm text-muted transition-colors hover:text-foreground"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" strokeWidth={2} />
-          Back to dashboard
-        </Link>
+        <div className="flex items-center justify-between gap-3">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 text-sm text-muted transition-colors hover:text-foreground"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" strokeWidth={2} />
+            Back to dashboard
+          </Link>
+
+          {/* Stop button when in flight, Delete when done/error */}
+          {isRunning ? (
+            <form
+              action={async () => {
+                "use server";
+                await stopRun(run.id);
+              }}
+            >
+              <Button type="submit" variant="secondary" size="sm">
+                <Square className="h-3 w-3" strokeWidth={2.5} />
+                Stop
+              </Button>
+            </form>
+          ) : (
+            <form
+              action={async () => {
+                "use server";
+                await deleteRun(run.id);
+              }}
+            >
+              <Button type="submit" variant="ghost" size="sm">
+                <Trash2 className="h-3.5 w-3.5" strokeWidth={2} />
+                Delete
+              </Button>
+            </form>
+          )}
+        </div>
 
         <div className="mt-6 flex items-center gap-3">
           <span className="rounded border border-border px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-muted">

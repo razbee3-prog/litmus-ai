@@ -101,7 +101,14 @@ export async function loadRunForPipeline(id: string): Promise<{
 }
 
 export async function updateRunStatus(id: string, status: RunStatus): Promise<void> {
-  await db.query(`UPDATE runs SET status = $1 WHERE id = $2;`, [status, id]);
+  // Conditional: don't overwrite terminal states. This is how user-initiated
+  // Stop wins — once a run is marked error/done, the orchestrator's
+  // subsequent status updates are no-ops.
+  await db.query(
+    `UPDATE runs SET status = $1
+       WHERE id = $2 AND status NOT IN ('done', 'error');`,
+    [status, id]
+  );
 }
 
 export async function saveAudienceAxes(id: string, axes: unknown): Promise<void> {
@@ -126,19 +133,33 @@ export async function saveTranscripts(id: string, transcripts: unknown[]): Promi
 }
 
 export async function markRunDone(id: string, report: unknown): Promise<void> {
+  // No-op if user already stopped the run (status='error') or it's somehow
+  // already done.
   await db.query(
     `UPDATE runs SET status = 'done', report = $1::jsonb, completed_at = now()
-       WHERE id = $2;`,
+       WHERE id = $2 AND status NOT IN ('done', 'error');`,
     [JSON.stringify(report), id]
   );
 }
 
 export async function markRunError(id: string, message: string): Promise<void> {
+  // First terminal status wins. If user stopped first, the orchestrator's
+  // later error message is dropped (Stopped by you stays). If orchestrator
+  // errored first, the user's later stop is also dropped (they don't see
+  // the Stop button anymore anyway).
   await db.query(
     `UPDATE runs SET status = 'error', error = $1, completed_at = now()
-       WHERE id = $2;`,
+       WHERE id = $2 AND status NOT IN ('done', 'error');`,
     [message.slice(0, 500), id]
   );
+}
+
+export async function deleteRun(id: string, userId: number): Promise<boolean> {
+  const { rowCount } = await db.query(
+    `DELETE FROM runs WHERE id = $1 AND user_id = $2;`,
+    [id, userId]
+  );
+  return (rowCount ?? 0) > 0;
 }
 
 export async function getRunStatusLite(

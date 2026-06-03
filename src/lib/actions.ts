@@ -5,7 +5,11 @@ import { after } from "next/server";
 import { nanoid } from "nanoid";
 import { auth } from "./auth";
 import { db } from "./db";
-import { getDailyRateLimit } from "./runs";
+import {
+  deleteRun as deleteRunRow,
+  getDailyRateLimit,
+  markRunError,
+} from "./runs";
 import { runConceptPipeline, runUsabilityPipeline } from "./pipeline/orchestrator";
 import {
   CHAT_PER_CHAT_LIMIT,
@@ -117,6 +121,45 @@ export async function retryRun(runId: string) {
   });
 
   redirect(`/runs/${runId}`);
+}
+
+/**
+ * Stop an in-flight run. Sets status='error' with the special reason
+ * "Stopped by you" so the existing error block renders it naturally.
+ *
+ * Orchestrator's updateRunStatus / markRunDone / markRunError all refuse to
+ * overwrite terminal states, so this Stop wins even if the pipeline is
+ * mid-step. The currently-executing Anthropic call finishes (we can't cancel
+ * mid-API-call), but no further pipeline work happens.
+ */
+export async function stopRun(runId: string) {
+  const session = await auth();
+  if (!session?.user?.id) redirect("/");
+  const userId = parseInt(session.user.id, 10);
+
+  // Ownership check
+  const { rows } = await db.query(
+    `SELECT status FROM runs WHERE id = $1 AND user_id = $2;`,
+    [runId, userId]
+  );
+  if (rows.length === 0) redirect("/");
+
+  await markRunError(runId, "Stopped by you");
+  redirect(`/runs/${runId}`);
+}
+
+/**
+ * Delete a finished or failed run row. Requires ownership. Cascades to
+ * persona_chats via the FK. Redirects to the dashboard.
+ */
+export async function deleteRun(runId: string) {
+  const session = await auth();
+  if (!session?.user?.id) redirect("/");
+  const userId = parseInt(session.user.id, 10);
+
+  const ok = await deleteRunRow(runId, userId);
+  if (!ok) redirect("/"); // not yours or already gone
+  redirect("/");
 }
 
 /* ---------------- Usability runs ---------------- */
