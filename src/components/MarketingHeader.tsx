@@ -11,9 +11,17 @@ export function MarketingHeader() {
         >
           Litmus
         </Link>
-        <SignInButton variant="secondary" size="sm">
-          Sign in
-        </SignInButton>
+        <div className="flex items-center gap-5">
+          <Link
+            href="/how-it-works"
+            className="text-sm text-muted transition-colors hover:text-foreground"
+          >
+            How it works
+          </Link>
+          <SignInButton variant="secondary" size="sm">
+            Sign in
+          </SignInButton>
+        </div>
       </div>
     </header>
   );

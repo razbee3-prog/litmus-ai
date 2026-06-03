@@ -21,6 +21,12 @@ export function DashboardHeader({ rateLimit, user }: Props) {
         </Link>
 
         <div className="flex items-center gap-4">
+          <Link
+            href="/how-it-works"
+            className="hidden text-xs text-subtle transition-colors hover:text-foreground sm:inline"
+          >
+            How it works
+          </Link>
           <span className="text-xs text-subtle">
             {rateLimit.used}/{rateLimit.limit} today
           </span>
