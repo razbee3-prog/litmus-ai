@@ -107,7 +107,7 @@ export default async function RunDetailPage({ params }: PageProps) {
         rateLimit={rateLimit}
         user={{ name: displayName, initials: getInitials(displayName) }}
       />
-      <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-10">
+      <main className={`mx-auto w-full ${run.status === "done" ? "max-w-5xl" : "max-w-3xl"} flex-1 px-6 py-10`}>
         <div className="flex items-center justify-between gap-3">
           <Link
             href="/"
@@ -193,7 +193,7 @@ export default async function RunDetailPage({ params }: PageProps) {
           </div>
         ) : (
           <div className="mt-8">
-            <PipelineProgress status={run.status} />
+            <PipelineProgress status={run.status} sampleSize={run.sampleSize} />
           </div>
         )}
 

@@ -20,20 +20,23 @@ export function ReportView({ report, personas, runId }: Props) {
         : "neutral";
 
   return (
-    <div className="flex flex-col gap-12">
-      {/* 1. Headline finding — bar color reflects majority sentiment */}
+    <div className="flex flex-col gap-10">
+      {/* ─── ABOVE THE FOLD ─── */}
+
+      {/* 1. Headline finding (full width, big) */}
       <HeadlineFinding text={report.headline_finding} tone={headlineTone} />
 
-      {/* Quote provenance explainer */}
-      <div className="-mt-8 rounded-md border border-border bg-surface px-4 py-2.5 text-xs text-muted">
-        <span className="font-medium text-foreground">About the quotes below:</span>{" "}
-        Every quote in this report comes from the simulated interviews with your
-        10 synthetic personas. Each persona was given 2–3 verbatim quotes from
-        real Reddit and X posts as voice samples before being interviewed —
-        click any persona to see their grounding sources.
-      </div>
+      {/* 2. Sentiment gauge (under headline, prominent) */}
+      <SentimentGauge dist={report.sentiment_distribution} />
 
-      {/* 2. Executive summary */}
+      {/* 3. Personas at a glance */}
+      {personas && personas.length > 0 && (
+        <PersonasAtAGlance personas={personas} />
+      )}
+
+      {/* ─── BELOW THE FOLD ─── */}
+
+      {/* 4. Executive summary */}
       <Section title="Executive summary">
         <ol className="flex flex-col gap-3">
           {report.executive_summary.map((bullet, i) => (
@@ -45,52 +48,33 @@ export function ReportView({ report, personas, runId }: Props) {
         </ol>
       </Section>
 
-      {/* 3. Personas grid (moved up from bottom per request) */}
-      {personas && personas.length > 0 && (
-        <Section title={`The ${personas.length} personas`}>
-          <p className="mb-3 text-xs text-subtle">
-            Each persona was generated to match your audience and grounded in
-            real online voices. Click any persona to see their voice samples
-            (with source URLs) or continue the conversation.
-          </p>
-          <PersonaGrid personas={personas} runId={runId} />
-        </Section>
-      )}
+      {/* 5. What's working vs what can be better — side by side */}
+      <WorksVsFailsTable
+        worksItems={report.where_it_works}
+        failsItems={report.where_it_fails}
+        runId={runId}
+      />
 
-      {/* 4. Sentiment distribution */}
-      <Section title="Sentiment">
-        <SentimentBar dist={report.sentiment_distribution} />
-      </Section>
+      {/* 6. Quote provenance disclaimer (under the comparison table) */}
+      <div className="rounded-md border border-border bg-surface px-4 py-3 text-xs text-muted">
+        <span className="font-medium text-foreground">About the quotes above:</span>{" "}
+        Every quote comes from the simulated interviews with your {personas?.length ?? "synthetic"} personas. Each
+        persona was given 2–3 verbatim quotes from real Reddit and X posts as
+        voice samples before being interviewed — click any persona&apos;s ID to
+        see their grounding sources.
+      </div>
 
-      {/* 4a. Where it works */}
-      <Section
-        title="Where it works"
-        kind="success"
-        icon={<Sparkles className="h-3.5 w-3.5" strokeWidth={2} />}
-      >
-        <FindingList findings={report.where_it_works} kind="success" runId={runId} />
-      </Section>
-
-      {/* 4b. Where it fails */}
-      <Section
-        title="Where it fails"
-        kind="warn"
-        icon={<AlertTriangle className="h-3.5 w-3.5" strokeWidth={2} />}
-      >
-        <FindingList findings={report.where_it_fails} kind="warn" runId={runId} />
-      </Section>
-
-      {/* 5. Key themes */}
+      {/* 7. Key themes */}
       <Section title="Key themes">
         <ThemeList themes={report.key_themes} runId={runId} />
       </Section>
 
-      {/* 6. Stance breakdown */}
+      {/* 8. Stance breakdown */}
       <Section title="By stance">
         <StanceBreakdown stance={report.stance_breakdown} />
       </Section>
 
-      {/* 7. Willingness signals */}
+      {/* 9. Willingness signals */}
       {report.willingness_signals && (
         <Section title="Willingness to switch">
           <p className="text-[15px] leading-relaxed text-foreground">
@@ -99,7 +83,7 @@ export function ReportView({ report, personas, runId }: Props) {
         </Section>
       )}
 
-      {/* 8. Next steps */}
+      {/* 10. Next steps */}
       <Section title="Next steps">
         <ol className="flex flex-col gap-3">
           {report.next_steps.map((step, i) => (
@@ -111,7 +95,19 @@ export function ReportView({ report, personas, runId }: Props) {
         </ol>
       </Section>
 
-      {/* 10. Calibration disclaimer */}
+      {/* 11. Full persona profiles */}
+      {personas && personas.length > 0 && (
+        <Section title={`All ${personas.length} personas`}>
+          <p className="mb-3 text-xs text-subtle">
+            Each persona was generated to match your audience and grounded in
+            real online voices. Click any persona to see their voice samples
+            (with source URLs) or continue the conversation.
+          </p>
+          <PersonaGrid personas={personas} runId={runId} />
+        </Section>
+      )}
+
+      {/* 12. Calibration disclaimer */}
       <div className="rounded-md border border-border bg-surface px-4 py-3 text-xs text-subtle">
         {report.calibration_disclaimer}
       </div>
@@ -128,9 +124,6 @@ function HeadlineFinding({
   text: string;
   tone: "positive" | "negative" | "neutral";
 }) {
-  // Bar color reflects how the test landed in aggregate. Green = majority
-  // positive, red = majority negative, muted = mixed/neutral. The label
-  // matches so users can read the bar at a glance.
   const palette = {
     positive: { border: "border-l-success", label: "text-success", title: "Mostly positive" },
     negative: { border: "border-l-error", label: "text-error", title: "Mostly negative" },
@@ -138,44 +131,20 @@ function HeadlineFinding({
   }[tone];
   return (
     <div className={cn(
-      "rounded-md border border-border border-l-2 bg-surface p-6",
+      "rounded-md border border-border border-l-4 bg-surface p-8",
       palette.border
     )}>
       <div className={cn("font-mono text-[10px] uppercase tracking-wider", palette.label)}>
         Headline finding · {palette.title}
       </div>
-      <p className="mt-3 text-xl leading-relaxed text-foreground sm:text-[22px]">
+      <p className="mt-4 text-2xl font-medium leading-snug text-foreground sm:text-[26px]">
         {text}
       </p>
     </div>
   );
 }
 
-function Section({
-  title,
-  children,
-  kind,
-  icon,
-}: {
-  title: string;
-  children: React.ReactNode;
-  kind?: "success" | "warn";
-  icon?: React.ReactNode;
-}) {
-  const titleColor =
-    kind === "success" ? "text-success" : kind === "warn" ? "text-warn" : "text-foreground";
-  return (
-    <section>
-      <h2 className={cn("mb-4 flex items-center gap-2 text-sm font-medium", titleColor)}>
-        {icon}
-        {title}
-      </h2>
-      {children}
-    </section>
-  );
-}
-
-function SentimentBar({
+function SentimentGauge({
   dist,
 }: {
   dist: { positive: number; neutral: number; negative: number };
@@ -186,57 +155,154 @@ function SentimentBar({
   const neg = (dist.negative / total) * 100;
   const fmt = (n: number) => `${Math.round(n)}%`;
   return (
-    <div>
-      <div className="flex h-2 w-full overflow-hidden rounded-full bg-surface">
+    <div className="rounded-md border border-border bg-surface p-6">
+      <div className="font-mono text-[10px] uppercase tracking-wider text-subtle">
+        Sentiment
+      </div>
+      <div className="mt-4 flex h-3 w-full overflow-hidden rounded-full bg-background">
         <div className="h-full bg-success" style={{ width: `${pos}%` }} />
         <div className="h-full bg-subtle/30" style={{ width: `${neu}%` }} />
         <div className="h-full bg-error" style={{ width: `${neg}%` }} />
       </div>
-      <div className="mt-2 flex justify-between text-xs text-muted">
-        <span>
-          <span className="text-success">●</span> Positive {fmt(pos)}
-        </span>
-        <span>
-          <span className="text-subtle">●</span> Neutral {fmt(neu)}
-        </span>
-        <span>
-          <span className="text-error">●</span> Negative {fmt(neg)}
-        </span>
+      <div className="mt-3 grid grid-cols-3 gap-4 text-sm">
+        <div>
+          <div className="font-mono text-2xl tabular-nums text-success">{fmt(pos)}</div>
+          <div className="text-xs text-muted">Positive</div>
+        </div>
+        <div>
+          <div className="font-mono text-2xl tabular-nums text-foreground">{fmt(neu)}</div>
+          <div className="text-xs text-muted">Neutral</div>
+        </div>
+        <div>
+          <div className="font-mono text-2xl tabular-nums text-error">{fmt(neg)}</div>
+          <div className="text-xs text-muted">Negative</div>
+        </div>
       </div>
     </div>
   );
 }
 
-function FindingList({
-  findings,
+function PersonasAtAGlance({ personas }: { personas: Persona[] }) {
+  const counts = {
+    sympathetic: personas.filter((p) => p.stance === "sympathetic").length,
+    neutral: personas.filter((p) => p.stance === "neutral").length,
+    contrarian: personas.filter((p) => p.stance === "contrarian").length,
+  };
+  return (
+    <div className="rounded-md border border-border bg-surface p-6">
+      <div className="font-mono text-[10px] uppercase tracking-wider text-subtle">
+        Personas
+      </div>
+      <div className="mt-2 flex items-baseline gap-3">
+        <span className="font-mono text-3xl tabular-nums text-foreground">
+          {personas.length}
+        </span>
+        <span className="text-sm text-muted">synthetic users</span>
+      </div>
+      <div className="mt-4 grid grid-cols-3 gap-3 text-xs sm:text-sm">
+        <StanceStat label="Sympathetic" count={counts.sympathetic} color="text-success" />
+        <StanceStat label="Neutral" count={counts.neutral} color="text-foreground" />
+        <StanceStat label="Contrarian" count={counts.contrarian} color="text-warn" />
+      </div>
+      <p className="mt-4 text-xs text-subtle">
+        Each persona&apos;s voice was grounded in real Reddit and X posts about
+        your problem space. Full profiles + chat below.
+      </p>
+    </div>
+  );
+}
+
+function StanceStat({ label, count, color }: { label: string; count: number; color: string }) {
+  return (
+    <div className="rounded-md border border-border px-3 py-2.5">
+      <div className={cn("font-mono text-lg tabular-nums", color)}>{count}</div>
+      <div className="text-[11px] text-muted">{label}</div>
+    </div>
+  );
+}
+
+function Section({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section>
+      <h2 className="mb-4 text-sm font-medium text-foreground">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+function WorksVsFailsTable({
+  worksItems,
+  failsItems,
+  runId,
+}: {
+  worksItems: { label: string; summary: string; frequency: number; quote: { text: string; persona_id: string } }[];
+  failsItems: { label: string; summary: string; frequency: number; quote: { text: string; persona_id: string } }[];
+  runId: string;
+}) {
+  return (
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-0 md:overflow-hidden md:rounded-md md:border md:border-border">
+      {/* What's working column */}
+      <div className="md:border-r md:border-border">
+        <div className="flex items-center gap-2 bg-success/[0.06] px-5 py-3 border-l-2 border-l-success md:border-l-0 md:border-b md:border-border md:border-l-2">
+          <Sparkles className="h-3.5 w-3.5 text-success" strokeWidth={2} />
+          <h3 className="text-sm font-medium text-success">What&apos;s working well</h3>
+        </div>
+        <div className="flex flex-col divide-y divide-border">
+          {worksItems.length === 0 ? (
+            <p className="px-5 py-4 text-sm text-muted">No clear strengths surfaced.</p>
+          ) : (
+            worksItems.map((f, i) => (
+              <FindingRow key={i} f={f} kind="success" runId={runId} />
+            ))
+          )}
+        </div>
+      </div>
+
+      {/* What can be better column */}
+      <div>
+        <div className="flex items-center gap-2 bg-warn/[0.06] px-5 py-3 border-l-2 border-l-warn md:border-l-0 md:border-b md:border-border md:border-l-2">
+          <AlertTriangle className="h-3.5 w-3.5 text-warn" strokeWidth={2} />
+          <h3 className="text-sm font-medium text-warn">What can be better</h3>
+        </div>
+        <div className="flex flex-col divide-y divide-border">
+          {failsItems.length === 0 ? (
+            <p className="px-5 py-4 text-sm text-muted">No clear issues surfaced.</p>
+          ) : (
+            failsItems.map((f, i) => (
+              <FindingRow key={i} f={f} kind="warn" runId={runId} />
+            ))
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function FindingRow({
+  f,
   kind,
   runId,
 }: {
-  findings: { label: string; summary: string; frequency: number; quote: { text: string; persona_id: string } }[];
+  f: { label: string; summary: string; frequency: number; quote: { text: string; persona_id: string } };
   kind: "success" | "warn";
   runId: string;
 }) {
-  const borderColor = kind === "success" ? "border-l-success" : "border-l-warn";
   return (
-    <div className="flex flex-col gap-3">
-      {findings.map((f, i) => (
-        <div
-          key={i}
-          className={cn(
-            "rounded-md border border-border border-l-2 bg-surface p-4",
-            borderColor
-          )}
-        >
-          <div className="flex items-baseline justify-between gap-3">
-            <h3 className="text-[15px] font-medium text-foreground">{f.label}</h3>
-            <span className="text-xs text-subtle tabular-nums">
-              {f.frequency} mention{f.frequency === 1 ? "" : "s"}
-            </span>
-          </div>
-          <p className="mt-2 text-sm leading-relaxed text-muted">{f.summary}</p>
-          <Quote text={f.quote.text} personaId={f.quote.persona_id} runId={runId} />
-        </div>
-      ))}
+    <div className="px-5 py-4">
+      <div className="flex items-baseline justify-between gap-3">
+        <h4 className="text-[15px] font-medium text-foreground">{f.label}</h4>
+        <span className="shrink-0 text-xs text-subtle tabular-nums">
+          {f.frequency}×
+        </span>
+      </div>
+      <p className="mt-1.5 text-sm leading-relaxed text-muted">{f.summary}</p>
+      <Quote text={f.quote.text} personaId={f.quote.persona_id} runId={runId} kind={kind} />
     </div>
   );
 }
@@ -276,13 +342,21 @@ function Quote({
   text,
   personaId,
   runId,
+  kind,
 }: {
   text: string;
   personaId: string;
   runId: string;
+  kind?: "success" | "warn";
 }) {
+  const borderColor =
+    kind === "success"
+      ? "border-success/40"
+      : kind === "warn"
+        ? "border-warn/40"
+        : "border-accent/40";
   return (
-    <blockquote className="mt-3 rounded-r border-l-2 border-accent/40 bg-accent/[0.04] px-3 py-2">
+    <blockquote className={cn("mt-3 rounded-r border-l-2 bg-surface/30 px-3 py-2", borderColor)}>
       <p className="font-mono text-[13px] italic leading-relaxed text-foreground">
         &ldquo;{text}&rdquo;
       </p>
@@ -340,7 +414,7 @@ function PersonaGrid({
   runId: string;
 }) {
   return (
-    <div className="grid gap-2 sm:grid-cols-2">
+    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
       {personas.map((p) => (
         <Link
           key={p.id}
@@ -353,8 +427,8 @@ function PersonaGrid({
               p.stance === "sympathetic"
                 ? "border-success/40 text-success"
                 : p.stance === "contrarian"
-                ? "border-warn/40 text-warn"
-                : "border-border-strong text-muted"
+                  ? "border-warn/40 text-warn"
+                  : "border-border-strong text-muted"
             )}
           >
             {p.id.replace("p", "")}
