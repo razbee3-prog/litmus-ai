@@ -15,7 +15,57 @@ import { fetchTwitterGrounding } from "./grounding/twitter";
 import { generatePersonas } from "./personaGenerator";
 import { runConceptInterviews } from "./interviewRunner";
 import { runUsabilityInterviews } from "./usabilityInterviewRunner";
-import { synthesize } from "./synthesizer";
+
+/**
+ * Hand the synthesis step off to /api/pipeline/finalize. That endpoint runs
+ * in a separate Vercel function with its own 5-min maxDuration budget — so
+ * even when this orchestrator function has already burned 4 min on grounding
+ * + interviews, synthesis still gets the full 5 min on its own.
+ *
+ * Retries once on network error with a 2-second backoff. If both attempts
+ * fail, we mark the run errored ourselves so the user sees what happened.
+ */
+async function handoffToFinalize(runId: string): Promise<void> {
+  const baseUrl = process.env.AUTH_URL;
+  const secret = process.env.PIPELINE_INVOKE_SECRET;
+  if (!baseUrl || !secret) {
+    throw new Error(
+      "AUTH_URL or PIPELINE_INVOKE_SECRET not set — cannot hand off to finalize"
+    );
+  }
+  const url = `${baseUrl.replace(/\/$/, "")}/api/pipeline/finalize`;
+
+  const attempt = async (): Promise<Response> => {
+    return fetch(url, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-pipeline-secret": secret,
+      },
+      body: JSON.stringify({ runId }),
+      // Brief timeout — we only need the receiver to acknowledge 202,
+      // not finish synthesis.
+      signal: AbortSignal.timeout(15_000),
+    });
+  };
+
+  let lastError: unknown = null;
+  for (let i = 0; i < 2; i++) {
+    try {
+      const resp = await attempt();
+      if (resp.ok) {
+        console.log(`[pipeline ${runId}] handed off to /api/pipeline/finalize`);
+        return;
+      }
+      lastError = new Error(`Finalize endpoint returned ${resp.status}`);
+    } catch (err) {
+      lastError = err;
+    }
+    if (i === 0) await new Promise((r) => setTimeout(r, 2000));
+  }
+  const msg = lastError instanceof Error ? lastError.message : String(lastError);
+  throw new Error(`Could not hand off to finalize after retry: ${msg}`);
+}
 
 /**
  * Drives a queued run end-to-end. Updates `runs.status` at each step so the
@@ -126,18 +176,12 @@ export async function runConceptPipeline(runId: string): Promise<void> {
       return;
     }
 
-    // Step F — synthesis
-    await updateRunStatus(runId, "synthesizing");
-    const report = await synthesize({
-      problem: run.problem,
-      idea: run.idea,
-      audience: run.audience_raw,
-      n: sampleSize,
-      transcripts,
-    });
-
-    await markRunDone(runId, report);
-    console.log(`[pipeline ${runId}] done`);
+    // Step F — hand off synthesis to /api/pipeline/finalize so it runs
+    // in a separate function with its own 5-min budget. Avoids the
+    // Vercel maxDuration issue at N=30 Premium where synthesis used
+    // to get killed mid-call.
+    await handoffToFinalize(runId);
+    console.log(`[pipeline ${runId}] handed off`);
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     console.error(`[pipeline ${runId}] error: ${message}`, err);
@@ -272,19 +316,11 @@ export async function runUsabilityPipeline(runId: string): Promise<void> {
       return;
     }
 
-    // F — synthesis (same prompt; transcripts have different keys but the
-    // synthesizer aggregates them into the same report shape)
-    await updateRunStatus(runId, "synthesizing");
-    const report = await synthesize({
-      problem: run.problem,
-      idea: designContext || `${run.design_urls.length} design screen(s)`,
-      audience: run.audience_raw,
-      n: sampleSize,
-      transcripts: transcripts as unknown as import("./interviewRunner").ConceptTranscript[],
-    });
-
-    await markRunDone(runId, report);
-    console.log(`[pipeline-usability ${runId}] done`);
+    // F — hand off synthesis to /api/pipeline/finalize for its own
+    // 5-min budget. Same rationale as the concept pipeline. The finalize
+    // endpoint inspects run.mode to use the right stimulus text.
+    await handoffToFinalize(runId);
+    console.log(`[pipeline-usability ${runId}] handed off`);
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     console.error(`[pipeline-usability ${runId}] error: ${message}`, err);
